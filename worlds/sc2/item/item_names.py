@@ -405,10 +405,6 @@ ROYAL_GUARD_MASS_COLONIZATION                      = "Mass Colonization (Royal G
 ROYAL_INDOCTRINATOR                                = "Royal Indoctrinator (Royal Guard)"
 ROYAL_MEDBOT_FIRST_CLASS_HEALTHCARE                = "First-Class Healthcare (Royal Medbot)"
 
-# Terran nerfs
-MARINE_U_238_SHELLS = "U-238 Shells (Marine)"
-SIEGE_TANK_SERVO_COOLANT = "Servo Coolant (Siege Tank)"
-
 # Nova
 NOVA_GHOST_VISOR                        = "Ghost Visor (Nova Equipment)"
 NOVA_RANGEFINDER_OCULUS                 = "Rangefinder Oculus (Nova Equipment)"
