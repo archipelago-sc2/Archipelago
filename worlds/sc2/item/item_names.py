@@ -170,8 +170,8 @@ DOMINION_TROOPER_ADVANCED_ALLOYS                   = "Advanced Alloys (Dominion 
 DOMINION_TROOPER_OPTIMIZED_LOGISTICS               = "Optimized Logistics (Dominion Trooper)"
 SON_OF_KORHAL_THE_PRODIGAL_SON                     = "The Prodigal Son (Son of Korhal)"
 SON_OF_KORHAL_SHIELD_OF_THE_DOMINION               = "Shield of the Dominion (Son of Korhal)"
-SON_OF_KORHAL_BUILD_A_BOOM                         = "Build-A-Boom (Son of Korhal)"
-SON_OF_KORHAL_TOSS_SPIDER_MINE                     = "Toss Spider Mine (Son of Korhal)"
+SON_OF_KORHAL_THE_GOOD_STUFF                       = "The Good Stuff (Son of Korhal)"
+SON_OF_KORHAL_REGAL_WEAPONRY                       = "Regal Weaponry (Son of Korhal)"
 SON_OF_KORHAL_PROMOTION_GRANTED                    = "Promotion Granted (Son of Korhal)"
 FIELD_RESPONSE_THETA_ROYAL_ACADEMY_DEGREE          = "Royal Academy Degree (Field Response Theta)"
 FIELD_RESPONSE_THETA_OPTICAL_RESTORATION           = "Optical Restoration (Field Response Theta)"
@@ -400,6 +400,10 @@ PLANETARY_FORTRESS_IBIKS_TRACKING_SCANNERS         = "Ibiks Tracking Scanners (P
 PLANETARY_FORTRESS_ORBITAL_MODULE                  = "Orbital Module (Planetary Fortress)"
 SENSOR_TOWER_ASSISTIVE_TARGETING                   = "Assistive Targeting (Sensor Tower)"
 SENSOR_TOWER_MULTISPECTRUM_DOPPLER                 = "Multispectrum Doppler (Sensor Tower)"
+ROYAL_GUARD_PRINCIPAL_PROLETARIAT                  = "Principal Proletariat (Royal Guard)"
+ROYAL_GUARD_MASS_COLONIZATION                      = "Mass Colonization (Royal Guard)"
+ROYAL_INDOCTRINATOR                                = "Royal Indoctrinator (Royal Guard)"
+ROYAL_MEDBOT_FIRST_CLASS_HEALTHCARE                = "First-Class Healthcare (Royal Medbot)"
 
 # Nova
 NOVA_GHOST_VISOR                        = "Ghost Visor (Nova Equipment)"
