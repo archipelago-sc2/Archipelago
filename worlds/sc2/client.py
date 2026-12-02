@@ -1141,7 +1141,7 @@ class SC2Context(CommonContext):
                 slot_data.get("player_color_nova", ColorChoice.option_dark_grey)
             )
             self.show_war_council_nerfs = slot_data.get("war_council_nerfs", WarCouncilNerfs.option_false)
-            self.vanilla_nerf_state = slot_data.get("hide_general_nerfs", 1)
+            self.vanilla_nerf_state = slot_data.get("vanilla_nerf_state", 1)
             self.mercenary_highlanders = slot_data.get("mercenary_highlanders", MercenaryHighlanders.option_false)
             self.generic_upgrade_missions = slot_data.get("generic_upgrade_missions", GenericUpgradeMissions.default)
             self.max_upgrade_level = slot_data.get("max_upgrade_level", MaxUpgradeLevel.default)
