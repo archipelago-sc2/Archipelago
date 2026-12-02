@@ -35,6 +35,15 @@ from .options import LocationInclusion, MissionOrderScouting
 from . import SC2World
 
 
+if TYPE_CHECKING:
+    from .apclient.setting_types import TColour
+
+
+def convert_button_colour(colour: 'TColour') -> tuple[float, float, float]:
+    baseline_colour = 0.345  # the button graphic is grey, with this value in each color channel
+    return colour.r / baseline_colour, colour.g / baseline_colour, colour.b / baseline_colour
+
+
 class HoverableButton(HoverBehavior, Button):
     pass
 
@@ -153,7 +162,6 @@ class SC2Manager(GameManager):
     refresh_from_launching = True
     pending_redraw = True
     first_mission = ""
-    button_colors: Dict[SC2Race, Tuple[float, float, float]] = {}
     ctx: SC2Context
 
     def __init__(self, ctx: SC2Context) -> None:
@@ -162,22 +170,17 @@ class SC2Manager(GameManager):
         self.minimized = False
 
     def on_start(self) -> None:
-        from . import gui_config
-        warnings, window_width, window_height = gui_config.get_window_defaults()
+        window_width = self.ctx.settings.client.window_width
+        window_height = self.ctx.settings.client.window_height
+        warnings: list[str] = []
         from kivy.core.window import Window
         original_size_x, original_size_y = Window.size
         Window.size = window_width, window_height
         Window.left -= max((window_width - original_size_x) // 2, 0)
         Window.top -= max((window_height - original_size_y) // 2, 0)
         # Add the logging handler manually here instead of using `logging_pairs` to avoid adding 2 unnecessary tabs
-        logging.getLogger("Starcraft2").addHandler(LogtoUI(self.log_panels["All"].on_log))
-        for startup_warning in warnings:
-            logging.getLogger("Starcraft2").warning(f"Startup WARNING: {startup_warning}")
-        for race in (SC2Race.TERRAN, SC2Race.PROTOSS, SC2Race.ZERG):
-            errors, color = gui_config.get_button_color(race.name)
-            self.button_colors[race] = color
-            for error in errors:
-                logging.getLogger("Starcraft2").warning(f"{race.name.title()} button color setting: {error}")
+        sc2_logger = logging.getLogger("Starcraft2")
+        sc2_logger.addHandler(LogtoUI(self.log_panels["All"].on_log))
 
     def clear_tooltip(self) -> None:
         for button in self.mission_buttons:
@@ -320,6 +323,12 @@ class SC2Manager(GameManager):
 
         MISSION_BUTTON_HEIGHT = 50
         MISSION_BUTTON_PADDING = 6
+
+        button_colours = {
+            SC2Race.TERRAN: convert_button_colour(self.ctx.settings.client.terran_button_colour),
+            SC2Race.ZERG: convert_button_colour(self.ctx.settings.client.zerg_button_colour),
+            SC2Race.PROTOSS: convert_button_colour(self.ctx.settings.client.protoss_button_colour),
+        }
         for campaign_idx, campaign in enumerate(self.ctx.custom_mission_order):
             longest_column = max(len(col) for layout in campaign.layouts for col in layout.missions)
             if longest_column == 1:
@@ -375,8 +384,8 @@ class SC2Manager(GameManager):
                         if mission_race == SC2Race.ANY:
                             mission_race = mission_obj.campaign.race
                         race = campaign_race_exceptions.get(mission_obj, mission_race)
-                        if race in self.button_colors:
-                            mission_button.background_color = self.button_colors[race]
+                        if race in button_colours:
+                            mission_button.background_color = button_colours[race]
                         search_parts = [
                             mission_obj.mission_name,
                             race.name,
@@ -759,7 +768,7 @@ class SC2Manager(GameManager):
             return " [color=AF99EF](Progression)[/color]"
         if ItemClassification.useful & item_classification_key:
             return " [color=6D8BE8](Useful)[/color]"
-        if SC2World.settings.scouting_show_traps and ItemClassification.trap & item_classification_key:
+        if self.ctx.settings.client.scouting_show_traps and (ItemClassification.trap & item_classification_key):
             return " [color=FA8072](Trap)[/color]"
         return " [color=00EEEE](Filler)[/color]"
 
@@ -776,7 +785,7 @@ class SC2Manager(GameManager):
             categories.append("progression")
         if ItemClassification.useful & classification:
             categories.append("useful")
-        if SC2World.settings.scouting_show_traps and ItemClassification.trap & classification:
+        if self.ctx.settings.client.scouting_show_traps and (ItemClassification.trap & classification):
             categories.append("trap")
         return categories or ["filler"]
 
