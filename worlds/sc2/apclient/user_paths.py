@@ -1,13 +1,18 @@
 """
 Functions for getting various user folders, such as the sc2 install path.
 """
+from typing import TYPE_CHECKING
 import glob
 import logging
 import os
 
 import Utils
 from .failable import Error
-from .. import SC2World
+from .client_settings import SETTINGS_FILE_NAME
+
+if TYPE_CHECKING:
+    from ..client import SC2Context
+
 
 logger = logging.getLogger("Starcraft2")
 
@@ -26,14 +31,14 @@ SC2_DOCS_ENV_VAR = "SC2_DOCUMENTS_DIR"
 SC2_INSTALL_ENV_VAR = "SC2PATH"
 
 
-def _get_wine_path() -> str:
+def _get_wine_path(ctx: 'SC2Context') -> str:
     # @assume non-windows only
     # host.yaml override
-    result: str | None = str(SC2World.settings.wine_path)
+    result: str | None = ctx.settings.paths.wine_path
     if result:
         result = os.path.expanduser(result)
         if not os.path.isfile(result):
-            logger.warning(f"Warning: host.yaml wine_path is not a file: {result}")
+            logger.warning(f"Warning: {SETTINGS_FILE_NAME} wine_path is not a file: {result}")
         else:
             return result
 
@@ -55,10 +60,10 @@ def _get_wine_path() -> str:
 
 
 _wine_path: str | None = None
-def get_wine_path() -> str | Error[str]:
+def get_wine_path(ctx: 'SC2Context') -> str | Error[str]:
     global _wine_path
     if _wine_path is None:
-        _wine_path = _get_wine_path()
+        _wine_path = _get_wine_path(ctx)
     if not _wine_path:
         return Error(
             "Error: Could not find a valid wine executable. "
@@ -67,17 +72,17 @@ def get_wine_path() -> str | Error[str]:
     return _wine_path
 
 
-def _get_wine_prefix() -> str:
+def _get_wine_prefix(ctx: 'SC2Context') -> str:
     # @assume non-windows only
     # host.yaml override
-    result: str | None = str(SC2World.settings.wine_prefix)
+    result: str | None = ctx.settings.paths.wine_prefix
     if result:
         result = os.path.expanduser(result)
         sc2_install_path = os.path.join(result, WINE_PREFIX_TO_SC2_INSTALL)
         if not os.path.isdir(result):
-            logger.warning(f"Warning: host.yaml wine_prefix is not a folder: {result}")
+            logger.warning(f"Warning: {SETTINGS_FILE_NAME} wine_prefix is not a folder: {result}")
         elif not os.path.isdir(sc2_install_path):
-            logger.warning(f"Warning: host.yaml wine_prefix does not contain a sc2 install at {sc2_install_path}")
+            logger.warning(f"Warning: {SETTINGS_FILE_NAME} wine_prefix does not contain a sc2 install at {sc2_install_path}")
         else:
             return result
 
@@ -108,10 +113,10 @@ def _get_wine_prefix() -> str:
 
 
 _wine_prefix: str | None = None
-def get_wine_prefix() -> str | Error[str]:
+def get_wine_prefix(ctx: 'SC2Context') -> str | Error[str]:
     global _wine_prefix
     if _wine_prefix is None:
-        _wine_prefix = _get_wine_prefix()
+        _wine_prefix = _get_wine_prefix(ctx)
     if not _wine_prefix:
         return Error(
             "Error: Could not find a valid wine prefix. "
@@ -121,13 +126,13 @@ def get_wine_prefix() -> str | Error[str]:
     return _wine_prefix
 
 
-def _get_sc2_docs_folder() -> str:
+def _get_sc2_docs_folder(ctx: 'SC2Context') -> str:
     # host.yaml override
-    result: str | None = str(SC2World.settings.sc2_documents_path)
+    result: str | None = ctx.settings.paths.sc2_documents_path
     if result:
         result = os.path.expanduser(result)
         if not os.path.isdir(result):
-            logger.warning(f"Warning: host.yaml sc2_documents_path is not a folder: {result}")
+            logger.warning(f"Warning: {SETTINGS_FILE_NAME} sc2_documents_path is not a folder: {result}")
         else:
             return result
 
@@ -150,7 +155,7 @@ def _get_sc2_docs_folder() -> str:
         SHGFP_TYPE_CURRENT = 0  # Get current, not default value
 
         buf = ctypes.create_unicode_buffer(ctypes.wintypes.MAX_PATH)
-        ctypes.windll.shell32.SHGetFolderPathW(None, CSIDL_PERSONAL, None, SHGFP_TYPE_CURRENT, buf)
+        ctypes.windll.shell32.SHGetFolderPathW(None, CSIDL_PERSONAL, None, SHGFP_TYPE_CURRENT, buf)  # type: ignore[attr-defined]
         documents_path: str = buf.value
         result = os.path.join(documents_path, SC2_DIRNAME)
         if os.path.isdir(result):
@@ -168,7 +173,7 @@ def _get_sc2_docs_folder() -> str:
         return result
 
     # Linux handling
-    wine_prefix = get_wine_prefix()
+    wine_prefix = get_wine_prefix(ctx)
     if not isinstance(wine_prefix, Error):
         user_folder_name = os.path.basename(os.path.expanduser("~"))
         result = os.path.join(wine_prefix, f"drive_c/users/{user_folder_name}/{DOCUMENTS_SC2_DIRNAME}")
@@ -183,10 +188,10 @@ def _get_sc2_docs_folder() -> str:
 
 
 _sc2_docs_folder: str | None = None
-def get_sc2_docs_folder() -> str | Error[str]:
+def get_sc2_docs_folder(ctx: 'SC2Context') -> str | Error[str]:
     global _sc2_docs_folder
     if _sc2_docs_folder is None:
-        _sc2_docs_folder = _get_sc2_docs_folder()
+        _sc2_docs_folder = _get_sc2_docs_folder(ctx)
     if not _sc2_docs_folder:
         return Error(
             f"Error: Could not find the {DOCUMENTS_SC2_DIRNAME} folder. "
@@ -196,8 +201,8 @@ def get_sc2_docs_folder() -> str | Error[str]:
     return _sc2_docs_folder
 
 
-def _get_bank_folder() -> str | Error[str]:
-    docs_folder = get_sc2_docs_folder()
+def _get_bank_folder(ctx: 'SC2Context') -> str | Error[str]:
+    docs_folder = get_sc2_docs_folder(ctx)
     if isinstance(docs_folder, Error):
         return docs_folder
     result = os.path.join(docs_folder, BANKS_DIRNAME)
@@ -209,14 +214,14 @@ def _get_bank_folder() -> str | Error[str]:
 
 
 _sc2_bank_folder: str | Error[str] | None = None
-def get_bank_folder() -> str | Error[str]:
+def get_bank_folder(ctx: 'SC2Context') -> str | Error[str]:
     global _sc2_bank_folder
     if _sc2_bank_folder is None:
-        _sc2_bank_folder = _get_bank_folder()
+        _sc2_bank_folder = _get_bank_folder(ctx)
     return _sc2_bank_folder
 
 
-def _get_sc2_install_dir() -> str:
+def _get_sc2_install_dir(ctx: 'SC2Context') -> str:
     # Resolution order:
     # 1. host.yaml setting
     # 2. SC2PATH environment variable
@@ -224,7 +229,7 @@ def _get_sc2_install_dir() -> str:
     # 4. Hardcoded path based on platform
 
     # host.yaml override
-    result: str | None = str(SC2World.settings.sc2_install_path)
+    result: str | None = ctx.settings.paths.sc2_install_path
     if result:
         result = os.path.expanduser(result)
         if not os.path.isdir(result):
@@ -244,7 +249,7 @@ def _get_sc2_install_dir() -> str:
 
     # Try reading from docs path/ExecuteInfo.txt
     def read_execute_info() -> str:
-        docs_path = get_sc2_docs_folder()
+        docs_path = get_sc2_docs_folder(ctx)
         if isinstance(docs_path, Error):
             return ""
         execute_info_path = os.path.join(docs_path, "ExecuteInfo.txt")
@@ -260,7 +265,7 @@ def _get_sc2_install_dir() -> str:
         contents = contents.split(b'Versions', 1)[0]
         result = contents.decode("utf-8")
         if not Utils.is_windows:
-            wine_prefix = get_wine_prefix()
+            wine_prefix = get_wine_prefix(ctx)
             if isinstance(wine_prefix, Error):
                 return ""
             result = result.replace("\\", "/")
@@ -290,7 +295,7 @@ def _get_sc2_install_dir() -> str:
         return ""
 
     # Linux handling
-    wine_prefix = get_wine_prefix()
+    wine_prefix = get_wine_prefix(ctx)
     if not isinstance(wine_prefix, Error):
         result = os.path.join(wine_prefix, f"drive_c/Program Files (x86)/StarCraft II")
         if not os.path.isdir(result):
@@ -304,10 +309,10 @@ def _get_sc2_install_dir() -> str:
 
 
 _sc2_install_dir: str | None = None
-def get_sc2_install_dir() -> str | Error[str]:
+def get_sc2_install_dir(ctx: 'SC2Context') -> str | Error[str]:
     global _sc2_install_dir
     if _sc2_install_dir is None:
-        _sc2_install_dir = _get_sc2_install_dir()
+        _sc2_install_dir = _get_sc2_install_dir(ctx)
     if not _sc2_install_dir:
         return Error(
             f"Error: Could not find the Starcraft 2 install folder. "
@@ -318,8 +323,8 @@ def get_sc2_install_dir() -> str | Error[str]:
     return _sc2_install_dir
 
 
-def _get_sc2_exe_path() -> str | Error[str]:
-    sc2_install_dir = get_sc2_install_dir()
+def _get_sc2_exe_path(ctx: 'SC2Context') -> str | Error[str]:
+    sc2_install_dir = get_sc2_install_dir(ctx)
     if isinstance(sc2_install_dir, Error):
         return sc2_install_dir
     candidates = glob.glob(os.path.join(sc2_install_dir, 'Versions', 'Base*', 'SC2_x64.exe'))
@@ -330,10 +335,10 @@ def _get_sc2_exe_path() -> str | Error[str]:
 
 
 _sc2_exe_path: str | Error[str] | None = None
-def get_sc2_exe_path() -> str | Error[str]:
+def get_sc2_exe_path(ctx: 'SC2Context') -> str | Error[str]:
     global _sc2_exe_path
     if _sc2_exe_path is None:
-        _sc2_exe_path = _get_sc2_exe_path()
+        _sc2_exe_path = _get_sc2_exe_path(ctx)
     return _sc2_exe_path
 
 

@@ -308,6 +308,7 @@ def ini_read_file_contents(filename: str, content: str, logger: Logger) -> tuple
                 )
                 fresh_line = True
                 continue
+            value: bool | int | str | float
             if third_token.type == TokenType.BOOLEAN:
                 value = third_token.data == 'true'
             elif third_token.type == TokenType.NUMBER:
@@ -404,8 +405,6 @@ def ini_write_contents(content: dict[str, HeadingInfo], trailing_comments: Itera
             line_comment = f'  {_prepend_hashmark(heading.line_comment)}'
         result_lines.append(f'[{heading_name}]{line_comment}')
         for field_name, field in heading.fields.items():
-            if field.pre_comments:
-                result_lines.append('')
             for comment_line in field.pre_comments:
                 result_lines.append(_prepend_hashmark(comment_line))
             line_comment = ''
@@ -424,6 +423,6 @@ def ini_write_contents(content: dict[str, HeadingInfo], trailing_comments: Itera
 
 def ini_write_contents_to_file(filename: str, content: dict[str, HeadingInfo], trailing_comments: list[str]) -> None:
     text_content = ini_write_contents(content, trailing_comments)
-    os.makedirs(os.path.dirname(filename))
+    os.makedirs(os.path.dirname(filename), exist_ok=True)
     with open(filename, 'w') as fp:
         fp.write(text_content)
