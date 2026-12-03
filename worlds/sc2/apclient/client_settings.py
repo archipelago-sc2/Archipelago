@@ -77,7 +77,7 @@ class BalanceSettings:
     wraith_cost: Literal["vanilla", "modded"] = field(
         default="vanilla",
         metadata={
-            "doc": "Valid values: 'vanilla', 'modded'. 'modded' changes the Wraith baseline gas cost from 150 to 100.",
+            "doc": "Possible values: 'vanilla', 'modded'. 'modded' changes the Wraith baseline gas cost from 150 to 100.",
         }
     )
 
