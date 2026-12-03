@@ -84,7 +84,8 @@ def print_colour(colour: TColour) -> str:
             int_value = 0xff
         if int_value < 0:
             int_value = 0
-        return hex(int_value)[2:]
+        result = hex(int_value)[2:]
+        return f'{result:>02s}'
 
     return f"#{h(colour.r)}{h(colour.g)}{h(colour.b)}"
 
