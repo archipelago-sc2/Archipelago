@@ -14,7 +14,7 @@ SETTINGS_FILE_NAME = 'sc2settings.ini'
 SETTINGS_FILE_PATH = f'~/Documents/Archipelago/{SETTINGS_FILE_NAME}'
 
 
-@dataclass
+@dataclass(slots=True)
 class PathSettings:
     sc2_install_path: str = field(
         default="",
@@ -40,7 +40,7 @@ class PathSettings:
     )
 
 
-@dataclass
+@dataclass(slots=True)
 class ClientSettings:
     window_width: int = 1080
     window_height: int = 720
@@ -50,7 +50,7 @@ class ClientSettings:
     protoss_button_colour: setting_types.TColour = setting_types.PRESET_COLOURS["default protoss"]
 
 
-@dataclass
+@dataclass(slots=True)
 class GameSettings:
     game_difficulty: setting_types.TDifficulty = field(
         default="default",
@@ -72,7 +72,7 @@ class GameSettings:
     skip_cutscenes: bool = True
 
 
-@dataclass
+@dataclass(slots=True)
 class BalanceSettings:
     wraith_cost: Literal["vanilla", "modded"] = field(
         default="modded",
@@ -88,7 +88,7 @@ class BalanceSettings:
     )
 
 
-@dataclass
+@dataclass(slots=True)
 class Sc2ClientSettings:
     paths: PathSettings = field(default_factory=PathSettings)
     client: ClientSettings = field(default_factory=ClientSettings)
@@ -110,7 +110,7 @@ def load_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
     for heading_field in fields(settings):
         if heading_field.name not in raw_settings:
             continue
-        heading_values = settings.__dict__[heading_field.name]
+        heading_values = getattr(settings, heading_field.name)
         heading_settings = raw_settings[heading_field.name]
         for value_field in fields(heading_values):
             if value_field.name not in heading_settings.fields:
@@ -119,18 +119,18 @@ def load_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
             try:
                 if value_field.type == bool:
                     expected = "true or false"
-                    heading_values.__dict__[value_field.name] = bool(value_setting.value)
+                    setattr(heading_values, value_field.name, bool(value_setting.value))
                 elif value_field.type == int:
                     expected = "an integer"
                     assert value_setting.value is not None
-                    heading_values.__dict__[value_field.name] = int(value_setting.value)
+                    setattr(heading_values, value_field.name, int(value_setting.value))
                 elif value_field.type == float:
                     expected = "a number"
                     assert value_setting.value is not None
-                    heading_values.__dict__[value_field.name] = float(value_setting.value)
+                    setattr(heading_values, value_field.name, float(value_setting.value))
                 elif value_field.type == str:
                     expected = "quoted text"
-                    heading_values.__dict__[value_field.name] = str(value_setting.value)
+                    setattr(heading_values, value_field.name, str(value_setting.value))
                 elif value_field.type == setting_types.TColour:
                     expected = "a colour"
                     assert isinstance(value_field.default, setting_types.TColour)
@@ -139,7 +139,7 @@ def load_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
                         logger.warning(error)
                         raise ValueError()
                     else:
-                        heading_values.__dict__[value_field.name] = value
+                        setattr(heading_values, value_field.name, value)
                 elif get_origin(value_field.type) == Literal:
                     possible_values = get_args(value_field.type)
                     assert len(possible_values) >= 2
@@ -152,7 +152,7 @@ def load_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
                         expected += f"or '{possible_values[-1]}'"
                     user_value = str(value_setting.value).lower()
                     if user_value in possible_values:
-                        heading_values.__dict__[value_field.name] = str(user_value)
+                        setattr(heading_values, value_field.name, str(user_value))
                     else:
                         raise ValueError()
                 else:
@@ -178,7 +178,7 @@ def write_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
         trailing_comments = []
     for heading_field in fields(settings):
         heading_file_value = file_settings.setdefault(heading_field.name, ini_helper.HeadingInfo())
-        heading_values = settings.__dict__[heading_field.name]
+        heading_values = getattr(settings, heading_field.name)
         for value_field in fields(heading_values):
             file_value = heading_file_value.fields.get(value_field.name)
             if file_value is None:
@@ -187,7 +187,7 @@ def write_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
                 if "doc" in value_field.metadata:
                     file_value.pre_comments = str(value_field.metadata["doc"]).split("\n")
                 heading_file_value.fields[value_field.name] = file_value
-            current_value = heading_values.__dict__[value_field.name]
+            current_value = getattr(heading_values, value_field.name)
             if isinstance(current_value, setting_types.TColour):
                 current_value = setting_types.print_colour(current_value)
             elif not isinstance(current_value, (int, bool, float, str)):
