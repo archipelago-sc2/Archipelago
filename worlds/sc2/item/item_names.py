@@ -397,6 +397,7 @@ WIDOW_MINE_EXECUTIONER_MISSILES                    = "Executioner Missiles (Wido
 WIDOW_MINE_RESOURCE_EFFICIENCY                     = "Resource Efficiency (Widow Mine)"
 WRAITH_PULSE_AMPLIFIER                             = "Pulse Amplifier (Wraith)"
 WRAITH_BASELINE_COST                               = "Baseline Cost (Wraith Baseline)"
+WRAITH_BASELINE_ADDONLESS                          = "Baseline Addon-less (Wraith Baseline)"
 WRAITH_DISPLACEMENT_FIELD                          = "Displacement Field (Wraith)"
 WRAITH_PROGRESSIVE_TOMAHAWK_POWER_CELLS            = "Progressive Tomahawk Power Cells (Wraith)"
 WRAITH_TRIGGER_OVERRIDE                            = "Trigger Override (Wraith)"
