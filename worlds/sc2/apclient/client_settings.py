@@ -75,9 +75,15 @@ class GameSettings:
 @dataclass
 class BalanceSettings:
     wraith_cost: Literal["vanilla", "modded"] = field(
-        default="vanilla",
+        default="modded",
         metadata={
             "doc": "Possible values: 'vanilla', 'modded'. 'modded' changes the Wraith baseline gas cost from 150 to 100.",
+        }
+    )
+    wraith_addon_requirement: Literal["vanilla", "modded"] = field(
+        default="modded",
+        metadata={
+            "doc": "Possible values: 'vanilla', 'modded'. 'modded' changes the Wraith to no longer require a tech lab",
         }
     )
 

@@ -395,6 +395,7 @@ item_id_table = {
     item_names.MARINE_U_238_SHELLS:                           ItemModInfo(TerranItemType.Item, 306),
     item_names.SIEGE_TANK_SERVO_COOLANT:                      ItemModInfo(TerranItemType.Item, 307),
     item_names.WRAITH_BASELINE_COST:                          ItemModInfo(TerranItemType.Item, 328),
+    item_names.WRAITH_BASELINE_ADDONLESS:                     ItemModInfo(TerranItemType.Item, 329),
 
     item_names.PROGRESSIVE_FIRE_SUPPRESSION_SYSTEM:                ItemModInfo(TerranItemType.Progressive, 0),
     item_names.VULTURE_PROGRESSIVE_REPLENISHABLE_MAGAZINE:         ItemModInfo(TerranItemType.Progressive, 2),
