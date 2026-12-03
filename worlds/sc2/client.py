@@ -552,22 +552,25 @@ class StarcraftClientProcessor(ClientCommandProcessor):
         elif isinstance(option, ConfigurableSettingInfo):
             write_settings = True
             if option.option_class == bool:
+                group = getattr(self.ctx.settings, option.group_name)
                 if option_value == 'true':
-                    self.ctx.settings.__dict__[option.group_name].__dict__[option.setting_name] = True
+                    setattr(group, option.setting_name, True)
                 elif option_value == 'false':
-                    self.ctx.settings.__dict__[option.group_name].__dict__[option.setting_name] = False
+                    setattr(group, option.setting_name, False)
                 else:
                     self.output(f"{option_value} is not a valid true/false value")
                     write_settings = False
             elif issubclass(option.option_class, int):
                 try:
                     int_value = int(option_value, base=0)
-                    self.ctx.settings.__dict__[option.group_name].__dict__[option.setting_name] = int_value
+                    group = getattr(self.ctx.settings, option.group_name)
+                    setattr(group, option.setting_name, int_value)
                 except ValueError:
                     self.output(f"{option_value} is not a valid integer")
                     write_settings = False
             else:
-                self.ctx.settings.__dict__[option.group_name].__dict__[option.setting_name] = option_value
+                group = getattr(self.ctx.settings, option.group_name)
+                setattr(group, option.setting_name, option_value)
             if write_settings:
                 client_settings.write_settings(self.ctx.settings, sc2_logger)
         elif option.option_type == ConfigurableOptionType.ENUM:
@@ -589,7 +592,10 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             return
         if isinstance(option, ConfigurableSettingInfo):
             presentable_value = str(
-                self.ctx.settings.__dict__[option.group_name].__dict__[option.setting_name]
+                getattr(
+                    getattr(self.ctx.settings, option.group_name),
+                    option.setting_name,
+                )
             ).lower()
         elif issubclass(option.option_class, coreoptions.Toggle):
             # get_option_name() will return 'yes' and 'no' for Toggles, which looks wrong in the UI
