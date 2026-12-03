@@ -1319,6 +1319,11 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
             mutator_item_id = item_mod_ids.item_id_table[mutator]
             accumulators[mutator_item.race][mutator_item_id.item_type.flag_word] += 1 << mutator_item_id.index
 
+    # Baseline items handling
+    if ctx.settings.balance.wraith_cost == 'modded':
+        wraith_item_id = item_mod_ids.item_id_table[item_names.WRAITH_BASELINE_COST]
+        accumulators[SC2Race.TERRAN][wraith_item_id.item_type.flag_word] |= 1 << wraith_item_id.index
+
     return accumulators
 
 
