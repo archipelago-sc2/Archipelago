@@ -865,7 +865,7 @@ class SC2Context(CommonContext):
         "faster": 5,
     }
 
-    def __init__(self, startup_logger: logging.Logger | None, *args, **kwargs) -> None:
+    def __init__(self, startup_logger: logging.Logger | None = None, *args, **kwargs) -> None:
         super(SC2Context, self).__init__(*args, **kwargs)
         self.raw_text_parser = SC2JSONtoTextParser(self)  # type: ignore
         self.settings = client_settings.Sc2ClientSettings()
