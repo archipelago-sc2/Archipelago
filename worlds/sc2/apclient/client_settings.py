@@ -158,7 +158,7 @@ def load_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
                 logger.warning(
                     f"Error parsing client settings: {heading_field.name}.{value_field.name} "
                     f"(line {value_setting.line_number}) "
-                    f"expected {expected}, got {value_setting.value}"
+                    f"expected {expected}, got '{value_setting.value}'"
                 )
 
 
