@@ -118,6 +118,10 @@ class SC2World(World):
 
     item_name_groups = item_groups.item_name_groups  # type: ignore[assignment]
     location_name_groups = location_groups.get_location_groups()
+    item_classifications = {
+        item_name: item_info.user_class
+        for item_name, item_info in item_tables.item_table.items()
+    }
 
     required_client_version = 0, 6, 4
 
