@@ -1367,14 +1367,21 @@ class SC2Context(CommonContext):
 
     def play_mission(self, mission_id: int) -> bool:
         if self.missions_unlocked or is_mission_available(self, mission_id):
-            if self.mission_client and self.mission_client.check_game_running():
-                sc2_logger.info("Cannot start a mission while the game is still running")
+            if (
+                self.mission_client
+                and self.mission_client.check_game_running()
+                and not self.mission_client.check_mission_finished()
+            ):
+                sc2_logger.info("Cannot start a mission while a mission is still in progress")
                 return False
-            mission_client = game_client.launch_game_client(self, mission_id)
-            if isinstance(mission_client, Error):
-                sc2_logger.error(mission_client.message)
-                return False
-            self.mission_client = mission_client
+            if not (self.mission_client and self.mission_client.check_game_running()):
+                mission_client = game_client.launch_game_client(self, mission_id)
+                if isinstance(mission_client, Error):
+                    sc2_logger.error(mission_client.message)
+                    return False
+                self.mission_client = mission_client
+            elif self.mission_client.check_mission_finished():
+                self.mission_client.launch_mission_from_client(mission_id)
             starter_cache_locations: list[int] = []
             for objective_id in self.mission_id_to_location_ids[mission_id]:
                 location_id = get_location_id(mission_id, objective_id)
@@ -1427,6 +1434,10 @@ class SC2Context(CommonContext):
     def is_mission_completed(self, mission_id: int) -> bool:
         return get_location_id(mission_id, 0) in self.checked_locations
 
+    def get_unfinished_missions(self) -> tuple[list [int], set[int], set[int]]:
+        available_missions, available_layouts, available_campaigns, unfinished_missions = calc_unfinished_nodes(self)
+        uncompleted_missions = {mission for mission in unfinished_missions if not self.is_mission_completed(mission)}
+        return available_missions, unfinished_missions, uncompleted_missions
 
     async def trade_acquire_storage(self, keep_trying: bool = False) -> dict | None:
         # This function was largely taken from the Pokemon Emerald client
