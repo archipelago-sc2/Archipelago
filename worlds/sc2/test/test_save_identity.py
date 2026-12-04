@@ -50,7 +50,6 @@ class TestClientWorldIdentity(unittest.IsolatedAsyncioTestCase):
         }
         try:
             with (
-                patch.object(context, "_apply_host_settings_to_options"),
                 patch.object(context, "on_print_json"),
                 patch("worlds.sc2.client.is_mod_installed_correctly", return_value=False),
                 patch("worlds.sc2.client.os.path.exists", return_value=False),
