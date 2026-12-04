@@ -7,7 +7,9 @@ import queue
 import re
 from urllib.parse import quote, unquote
 from . import user_paths
+from ..mission_tables import SC2Mission
 from .failable import Error
+from enum import Enum, auto
 
 if TYPE_CHECKING:
     from ..client import SC2Context
@@ -19,6 +21,7 @@ if TYPE_CHECKING:
 # Core Options
 BANK_CORE_OPTIONS_FILE_NAME = "ArchipelagoCoreOptions" # .SC2Bank
 BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS = "CoreOptions"
+BANK_CORE_OPTIONS_SECTION_LOCATION_NAMES = "LocationNames"
 BANK_CORE_OPTIONS_KEY_STARTING_RESOURCES = "StartingResources"
 BANK_CORE_OPTIONS_KEY_BIGGER_RESOURCE_FIELDS = "BiggerResourceFields"
 BANK_CORE_OPTIONS_KEY_FACTION_COLORS = "FactionColors"
@@ -27,6 +30,11 @@ BANK_CORE_OPTIONS_KEY_LOAD_FINISHED = "LoadFinished"
 BANK_CORE_OPTIONS_KEY_SLOT_NAME = "SlotName"
 BANK_CORE_OPTIONS_KEY_WORLD_ID = "WorldID"
 BANK_CORE_OPTIONS_KEY_SAVE_WARNING = "SaveWarning"
+BANK_CORE_OPTIONS_KEY_NEXT_MAP = "NextMap"
+BANK_CORE_OPTIONS_KEY_NEXT_MAP_NAME = "NextMapName" # Appends map index 'NextMapName0' 'NextMapName1' ...
+BANK_CORE_OPTIONS_KEY_NEXT_MAP_PATH = "NextMapPath" # Appends map index
+BANK_CORE_OPTIONS_KEY_LOCATION_NAME = "LocationName" # Appends location index
+BANK_CORE_OPTIONS_LOCATION_LIMIT = 28
 
 # Options
 # 2 types of options because they are handled in different mod files by SC2
@@ -67,8 +75,19 @@ BANK_LOCATIONS_KEY_SAVE_LOADED = "SaveLoaded"
 BANK_LOCATIONS_KEY_CHECKS_OVERRIDE = "ChecksOverride"
 
 # Update
-# Doesn't need sections or keys. The existence of the file is used as an update prompt for now
 BANK_UPDATE_FILE_NAME = "ArchipelagoUpdate" #.SC2Bank
+BANK_UPDATE_SECTION_UPDATES = "Updates"
+BANK_UPDATE_KEY_UPDATE = "Update"
+BANK_UPDATE_VALUE_UPDATE = "Update"
+BANK_UPDATE_VALUE_QUIT = "Quit"
+BANK_UPDATE_VALUE_RESTART = "Restart"
+BANK_UPDATE_VALUE_LOAD = "Load"
+BANK_UPDATE_VALUE_FINISHED = "Finished"
+BANK_UPDATE_VALUE_NEXT = "Next"
+BANK_UPDATE_VALUE_NEXT_MAP_1 = "NextMap1"
+BANK_UPDATE_VALUE_NEXT_MAP_2 = "NextMap2"
+BANK_UPDATE_VALUE_NEXT_MAP_3 = "NextMap3"
+BANK_UPDATE_VALUE_NONE = ""
 
 # Void Trade Send (messages sent by SC2)
 BANK_TRADE_SEND_FILE_NAME = "ArchipelagoVoidTradeSend"
@@ -82,6 +101,16 @@ BANK_BACKUP_FILE_LIMIT = 100
 
 logger = logging.getLogger("Starcraft2")
 
+class UpdateOption(Enum):
+    """Update options passed to the client via banks"""
+    NONE = auto()
+    UPDATE = auto()
+    QUIT = auto()
+    # for future handling of the "restart mission" button as well as save/loading
+    RESTART = auto()
+    LOAD = auto()
+    FINISHED = auto()
+    NEXT = auto()
 
 def encode_bank_identity(value: str) -> str:
     """Encode arbitrary AP names as XML-safe ASCII for round-tripping through Galaxy banks."""
@@ -250,6 +279,8 @@ def file_cleanup(ctx: 'SC2Context') -> None | Error[str]:
         Path(path).unlink(missing_ok=True)
         path = f"{bank_backup_folder}/{BANK_ITEMS_FILE_NAME}_backup_{i}.SC2Bank"
         Path(path).unlink(missing_ok=True)
+        path = f"{bank_backup_folder}/{BANK_UPDATE_FILE_NAME}_backup_{i}.SC2Bank"
+        Path(path).unlink(missing_ok=True)
         # Keep stored AP messages
         # path = f"{bank_backup_folder}/{BANK_MESSAGES_FILE_NAME}_backup_{i}.SC2Bank"
         # Path(path).unlink(missing_ok=True)
@@ -268,31 +299,44 @@ def send_options(ctx: 'SC2Context', msg: str) -> None | Error[str]:
 
 def send_core_options(
     ctx: 'SC2Context',
-    start_resources: str,
-    bigger_resource_fields: str,
-    colors: str,
+    location_names: dict[int, str] | None = None,
+    start_resources: str | None = None,
+    bigger_resource_fields: str | None = None,
+    colors: str | None = None,
     uncollected_objectives: str | None = None,
     finished_loading: str | None = None,
     slot_name: str | None = None,
     world_id: str | None = None,
     save_warning: str | None = None,
+    next_map: str | None = None,
+    next_maps: dict[int, SC2Mission] | None = None,
 ) -> None | Error[str]:
     bank = SC2Bank(BANK_CORE_OPTIONS_FILE_NAME)
-    bank.add_entry(
-        BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
-        BANK_CORE_OPTIONS_KEY_STARTING_RESOURCES,
-        start_resources
-    )
-    bank.add_entry(
-        BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
-        BANK_CORE_OPTIONS_KEY_BIGGER_RESOURCE_FIELDS,
-        bigger_resource_fields
-    )
-    bank.add_entry(
-        BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
-        BANK_CORE_OPTIONS_KEY_FACTION_COLORS,
-        colors
-    )
+    if location_names:
+        for index, name in location_names.items():
+            bank.add_entry(
+                BANK_CORE_OPTIONS_SECTION_LOCATION_NAMES,
+                f"{BANK_CORE_OPTIONS_KEY_LOCATION_NAME}{index}",
+                name
+            )
+    if start_resources:
+        bank.add_entry(
+            BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
+            BANK_CORE_OPTIONS_KEY_STARTING_RESOURCES,
+            start_resources
+        )
+    if bigger_resource_fields:
+        bank.add_entry(
+            BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
+            BANK_CORE_OPTIONS_KEY_BIGGER_RESOURCE_FIELDS,
+            bigger_resource_fields
+        )
+    if colors:
+        bank.add_entry(
+            BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
+            BANK_CORE_OPTIONS_KEY_FACTION_COLORS,
+            colors
+        )
     if uncollected_objectives:
         bank.add_entry(
             BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
@@ -323,6 +367,25 @@ def send_core_options(
             BANK_CORE_OPTIONS_KEY_SAVE_WARNING,
             save_warning,
         )
+    if next_map:
+        bank.add_entry(
+            BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
+            BANK_CORE_OPTIONS_KEY_NEXT_MAP,
+            next_map
+        )
+    if next_maps:
+        for index, mission in next_maps.items():
+            path = os.path.join("ArchipelagoCampaign", mission.campaign.folder, mission.map_file + ".SC2Map")
+            bank.add_entry(
+                BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
+                f"{BANK_CORE_OPTIONS_KEY_NEXT_MAP_NAME}{index}",
+                mission.mission_name
+            )
+            bank.add_entry(
+                BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
+                f"{BANK_CORE_OPTIONS_KEY_NEXT_MAP_PATH}{index}",
+                path
+            )
     return bank.write_file(ctx)
 
 
@@ -398,19 +461,30 @@ def send_ap_message(ctx: 'SC2Context', messages: list[str]) -> None | Error[str]
             return bank.write_file(ctx)
     return None
 
-
-def update_prompt(ctx: 'SC2Context') -> bool:
-    """Checks to see if the game has requested an update by writing the ArchipelagoUpdate file"""
+def update_prompt(ctx: 'SC2Context') -> tuple [UpdateOption, int] | Error[str]:
+    """Handles update requests by the game"""
     bank_folder = user_paths.get_bank_folder(ctx)
     if isinstance(bank_folder, Error):
-        return False
-    result = False
-    path = f"{user_paths.get_bank_folder(ctx)}/{BANK_UPDATE_FILE_NAME}.SC2Bank"
-    if os.path.isfile(path):
-        # if bank exists, we want an update prompt. No need to check the values
-        os.remove(path)
-        result = True
-    return result
+        return bank_folder
+    path = f"{bank_folder}/{BANK_UPDATE_FILE_NAME}.SC2Bank"
+    bank = SC2Bank(BANK_UPDATE_FILE_NAME)
+    if error := bank.read_file(ctx, path):
+        return error
+    result = bank.get_value(
+        BANK_UPDATE_SECTION_UPDATES,
+        BANK_UPDATE_KEY_UPDATE
+    )
+    if result:
+        error = bank.remove_entry_from_file(BANK_UPDATE_KEY_UPDATE)
+        if isinstance(error, Error):
+            return error
+    if BANK_CORE_OPTIONS_KEY_NEXT_MAP in result:
+        if result != BANK_CORE_OPTIONS_KEY_NEXT_MAP:
+            map_index = result[len(BANK_CORE_OPTIONS_KEY_NEXT_MAP)]
+            return UpdateOption.NEXT, int(map_index) + 1
+        else:
+            return UpdateOption.NEXT, -1
+    return lookup_update_string_to_option[result], 0
 
 
 def read_location_info(ctx: 'SC2Context') -> tuple[str, str, str, str, str, str, str] | Error[str]:
@@ -467,3 +541,13 @@ def read_trade_receive_request(ctx: 'SC2Context') -> str | Error[str]:
         if isinstance(error, Error):
             return error
     return result
+
+lookup_update_string_to_option = {
+    BANK_UPDATE_VALUE_UPDATE: UpdateOption.UPDATE,
+    BANK_UPDATE_VALUE_QUIT: UpdateOption.QUIT,
+    BANK_UPDATE_VALUE_RESTART: UpdateOption.RESTART,
+    BANK_UPDATE_VALUE_LOAD: UpdateOption.LOAD,
+    BANK_UPDATE_VALUE_NEXT: UpdateOption.NEXT,
+    BANK_UPDATE_VALUE_FINISHED: UpdateOption.FINISHED,
+    BANK_UPDATE_VALUE_NONE: UpdateOption.NONE,
+}

@@ -40,8 +40,10 @@ class MissionClient:
         'mission_completed',
         'task',
         'running',
+        'finished',
         'ctx',
         'mission_id',
+        'next_missions',
         'switcher_process',
         'sc2_pid',
         'next_process_check',
@@ -66,8 +68,10 @@ class MissionClient:
         self.mission_completed = False
         self.task: asyncio.Task | None = None
         self.running = True
+        self.finished = False
         self.ctx = ctx
         self.mission_id = mission_id
+        self.next_missions: dict[int, SC2Mission] = {0 : lookup_id_to_mission[self.mission_id]}
         self.switcher_process = process
         self.sc2_pid: int | None = None
         self.next_process_check = 0.0
@@ -94,6 +98,9 @@ class MissionClient:
         self.running = is_pid_running(self.sc2_pid)
         return self.running
 
+    def check_mission_finished(self) -> bool:
+        return self.finished
+
     def is_switcher_process_closed(self) -> bool:
         return self.switcher_process.poll() is not None
 
@@ -108,12 +115,13 @@ class MissionClient:
         if self.switcher_process.poll() is None:
             self.switcher_process.kill()
         if self.running and self.sc2_pid is not None:
-            kill_pid(self.sc2_pid)
+            kill_pid(self.sc2_pid, True)
         self.running = False
 
     def do_setup(self) -> bool:
         """Queue a complete setup, retaining a retry request if any bank write fails."""
         self.setup_pending = True
+        self.finished = False
         try:
             error = self.write_setup_banks()
             if isinstance(error, Error):
@@ -123,17 +131,18 @@ class MissionClient:
             logger.error("Could not refresh mission banks: %s", error)
             return False
         self.last_received_update = len(self.ctx.items_received)
+        self.next_missions[0] = lookup_id_to_mission[self.mission_id]
         self.setup_pending = False
         return True
 
     def write_setup_banks(self) -> None | Error[str]:
         mission = lookup_id_to_mission[self.mission_id]
         start_items = calculate_items(self.ctx, self.mission_id)
+        location_names = self.get_location_names()
         missions_beaten = self.missions_beaten_count()
         kerrigan_level = get_kerrigan_level(self.ctx, start_items, missions_beaten, self.mission_id)
         kerrigan_options = calculate_kerrigan_options(self.ctx)
         hero_presence = self.ctx.hero_presence.get(mission, 0)
-        logger.debug(f"Hero settings for current mission: {hero_presence}") # TODO (Snarky): Disable on release
         grant_story_tech = calculate_story_tech(self.ctx, mission)
         soa_options = calculate_soa_options(self.ctx, mission)
         generic_upgrade_options = calculate_generic_upgrade_options(self.ctx)
@@ -192,6 +201,7 @@ class MissionClient:
             objectives = " ".join(f"{str(objective)}" for objective in uncollected_objectives)
         return banks.send_core_options(
             self.ctx,
+            location_names,
             self.get_resources(start_items),
             self.get_bigger_resource_fields(start_items),
             self.get_colors(),
@@ -240,7 +250,7 @@ class MissionClient:
             warning_key = ("mission", map_file, mission_race)
             if warning_key not in self.warned_identity_mismatches:
                 self.warned_identity_mismatches.add(warning_key)
-                logger.warning(
+                logger.debug(
                     "%s reports map %s (%s), but no valid mission mapping was found "
                     "from %s (%s). Mission checks and setup are paused until the map is identified.",
                     "Loaded save" if save_loaded else "Game",
@@ -255,7 +265,7 @@ class MissionClient:
 
         next_mission = lookup_id_to_mission[resolved_mission_id]
         if save_loaded:
-            logger.info(
+            logger.debug(
                 "Detected mission switch from %s to %s via loaded save.",
                 current_mission.mission_name,
                 next_mission.mission_name,
@@ -405,6 +415,47 @@ class MissionClient:
         if self.setup_pending and self.do_setup():
             self.load_refresh_in_progress = refresh_requested
 
+    def change_mission(self, index: int):
+        mission = self.next_missions[index]
+        if not mission:
+            logger.warning("no next mission set")
+            return
+        self.mission_id = mission.id
+        self.update_number = -1
+        error = banks.file_cleanup(self.ctx)
+        if isinstance(error, Error):
+            return error
+        self.setup_pending = True
+        self.do_setup()
+
+
+
+    def set_next_missions(self):
+        """
+        Sends information for up to 10 available missions to the SC2 mission,
+        which can be started directly from the Victory screen.
+        Intended order:
+        - Uncompleted missions (Victory location not collected), highest depth first
+        - Unfinished missions (has remaining locations), highest depth first
+        (- Remaining available missions, highest depth first) - currently disabled
+        """
+        available_missions, unfinished_missions, uncompleted_missions = self.ctx.get_unfinished_missions()
+        available_missions = list(set(available_missions) - unfinished_missions)
+        unfinished_missions = unfinished_missions - uncompleted_missions
+        def sort_key_depth(mission_id: int):
+            return self.ctx.mission_id_to_depth[mission_id]
+        mission_id_list = sorted(list(uncompleted_missions), key=sort_key_depth, reverse=True)
+        mission_id_list.extend(sorted(list(unfinished_missions), key=sort_key_depth, reverse=True))
+        # TODO (Snarky): Consider if missions with no locations left should be added
+        # mission_id_list.extend(sorted(available_missions, key=sort_key_depth, reverse=True))
+        if self.mission_id in mission_id_list:
+            mission_id_list.remove(self.mission_id)
+        mission_id_list = mission_id_list[:10]
+        mission_list = [lookup_id_to_mission[mission] for mission in mission_id_list]
+        self.next_missions[0] = lookup_id_to_mission[self.mission_id]
+        for index, mission in enumerate(mission_list):
+            self.next_missions[index + 1] = mission
+
     async def client_loop(self) -> None:
         while self.running:
             await asyncio.sleep(self.update_period_seconds)
@@ -462,7 +513,6 @@ class MissionClient:
                 self.ctx.trade_underway = True
                 self.ctx.trade_response = None
                 async_start(self.ctx.trade_receive(1))
-                # TODO (snarky): handle supply, self.ctx.trade_response = "?TradeFail Void Trade rejected: Not enough supply."
             elif int(trade_receive_string) == 5:
                 self.ctx.trade_underway = True
                 self.ctx.trade_response = None
@@ -480,8 +530,33 @@ class MissionClient:
                     logger.error(error.message)
                     return
 
-        if banks.update_prompt(self.ctx):
+        result = banks.update_prompt(self.ctx)
+        if isinstance(result, Error):
+            logger.error(result.message)
+            return
+        (update_option, update_index) = result
+        if update_option == banks.UpdateOption.UPDATE:
             self.last_received_update = 0
+        elif update_option == banks.UpdateOption.FINISHED:
+            self.finished = True
+            self.set_next_missions()
+            banks.send_core_options(
+                self.ctx,
+                next_maps = self.next_missions
+            )
+        elif update_option == banks.UpdateOption.RESTART:
+            logger.debug("restarting current mission.")
+            self.change_mission(0)
+        elif update_option == banks.UpdateOption.NEXT and update_index > 0:
+            logger.debug("starting new mission from victory screen.")
+            self.change_mission(update_index)
+        elif update_option == banks.UpdateOption.NEXT and update_index < 0:
+            logger.debug("starting new mission from client.")
+            self.change_mission(-1)
+        elif update_option == banks.UpdateOption.QUIT:
+            logger.debug("sending signal to quit the game.")
+            if self.running and self.sc2_pid is not None:
+                kill_pid(self.sc2_pid, False)
 
         if self.last_received_update < len(self.ctx.items_received):
             current_items = calculate_items(self.ctx, self.mission_id)
@@ -629,6 +704,12 @@ class MissionClient:
             return ""
         return result
 
+    def get_location_names(self) -> dict[int, str]:
+        result = {}
+        for loc in self.ctx.locations_for_mission_id(self.mission_id):
+            result[loc % locations.VICTORY_MODULO] = self.ctx.location_names.lookup_in_game(loc)
+        return result
+
     def get_uncollected_objectives(self) -> list[int]:
         result = [
             location % locations.VICTORY_MODULO
@@ -734,11 +815,28 @@ class MissionClient:
     def update_core_options(self, current_items: dict[SC2Race, list[int]]) -> None | Error[str]:
         return banks.send_core_options(
             self.ctx,
+            self.get_location_names(),
             self.get_resources(current_items),
             self.get_bigger_resource_fields(current_items),
             self.get_colors(),
             slot_name=self.get_slot_name(),
             world_id=self.ctx.world_id,
+        )
+
+    def launch_mission_from_client (self, mission_id: int):
+        if self.ctx is None:
+            logger.warning(
+                "Launching Mission without Archipelago authentication, "
+                "checks will not be registered to server."
+        )
+        if not self.running:
+            logger.warning("Not Running.")
+        mission = lookup_id_to_mission[mission_id]
+        self.next_missions[-1] = mission
+        map_path = os.path.join("ArchipelagoCampaign", mission.campaign.folder, mission.map_file + ".SC2Map")
+        banks.send_core_options(
+            self.ctx,
+            next_map = map_path,
         )
 
 
@@ -980,22 +1078,25 @@ def linux_is_pid_running(pid: int) -> bool:
     return b"SC2_x64.exe" in result_bytes
 
 
-def kill_pid(pid: int | None) -> None:
+def kill_pid(pid: int | None, forced: bool) -> None:
     if pid is None:
         return
     if Utils.is_windows:
-        windows_kill_pid(pid)
+        windows_kill_pid(pid, forced)
         return
-    linux_kill_pid(pid)
+    linux_kill_pid(pid, forced)
 
 
-def windows_kill_pid(pid: int) -> None:
-    result = subprocess.run(["taskkill", "/PID", str(pid), "/F"])
+def windows_kill_pid(pid: int, forced: bool) -> None:
+    if forced:
+        result = subprocess.run(["taskkill", "/PID", str(pid), "/F"])
+    else:
+        result = subprocess.run(["taskkill", "/PID", str(pid)])
     if result.returncode != 0:
         logger.warning(f"Could not close sc2 process (PID {pid}). Reason: {result.stdout.decode('utf-8')}")
 
 
-def linux_kill_pid(pid: int) -> None:
+def linux_kill_pid(pid: int, forced: bool) -> None:
     import signal
     os.kill(pid, signal.SIGKILL)
 
