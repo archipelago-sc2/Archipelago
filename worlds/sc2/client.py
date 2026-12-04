@@ -18,6 +18,7 @@ import random
 import concurrent.futures
 import time
 import uuid
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, Type, Sequence, Iterable, Mapping, cast
@@ -46,7 +47,7 @@ from .mission_order.slot_data import CampaignSlotData, LayoutSlotData, MissionSl
 from .mission_order.entry_rules import SubRuleRuleData, CountMissionsRuleData, MissionEntryRules
 from .tables import HeroFlag
 from .apclient.transfer_data import worker_units
-from .apclient import banks, user_paths, game_client, client_settings
+from .apclient import banks, user_paths, game_client, client_settings, setting_types
 from .apclient.failable import Error
 
 import nest_asyncio
@@ -67,7 +68,6 @@ from NetUtils import (
 from MultiServer import mark_raw
 
 if TYPE_CHECKING:
-    from .apclient import setting_types
     from .slot_data_config import Sc2SlotDataDict, Sc2SlotDataDictV3
 
 
@@ -102,6 +102,7 @@ def get_metadata_file(ctx: 'SC2Context') -> str:
         sc2_logger.error(sc2_install_dir.message)
         return ""
     return os.path.join(sc2_install_dir, "ArchipelagoSC2Metadata.txt")
+
 
 def _remap_color_option(slot_data_version: int, color: int) -> int:
     """Remap colour options for backwards compatibility with older slot data"""
@@ -153,6 +154,18 @@ class ColouredMessage:
         return self
     def send(self, ctx: SC2Context) -> None:
         ctx.on_print_json({"data": self.parts, "cmd": "PrintJSON"})
+
+
+def generate_colour_for_name(name: str) -> str:
+    # Get a deterministic arbitrary colour of sufficient brightness for the item class name
+    colour_hash = zlib.crc32(name.encode('utf-8')) & 0xffff
+    r = colour_hash >> 8
+    g = colour_hash & 0xff
+    if r + g < 0x80:
+        r += 0x40
+        g += 0x40
+    b = 0x15f - r//2 - g//2
+    return setting_types.hex_colour(setting_types.IColour(r, g, b), prefix="")
 
 
 class StarcraftClientProcessor(ClientCommandProcessor):
@@ -923,7 +936,9 @@ class SC2Context(CommonContext):
         self.trade_response: str | None = None
         self.difficulty_damage_modifier: int = DifficultyDamageModifier.default
         self.mission_order_scouting = MissionOrderScouting.option_none
-        self.mission_item_classification: dict[str, int] | None = None
+        self.mission_item_classification: dict[str, int] = {}
+        self.item_class_names: dict[int, str] = {}
+        self.item_class_to_colour: dict[str, str] = {}
         self.show_war_council_nerfs: int = 0
         self.hide_general_nerfs: int = 1
         self.mutation_rate_source = MutationRateSource.default
@@ -1196,7 +1211,36 @@ class SC2Context(CommonContext):
             self.trade_workers_allowed = slot_data.get("void_trade_workers", VoidTradeWorkers.default)
             self.difficulty_damage_modifier = slot_data.get("difficulty_damage_modifier", DifficultyDamageModifier.option_true)
             self.mission_order_scouting = slot_data.get("mission_order_scouting", MissionOrderScouting.option_none)
-            self.mission_item_classification = slot_data.get("mission_item_classification")
+            self.mission_item_classification = slot_data.get("mission_item_classification", {})
+            item_class_names = slot_data.get("item_class_names")
+            self.item_class_to_colour = {
+                "Filler": "00EEEE",
+                "Trap": "FA8072",
+                "Useful": "6D8BE8",
+                "Progression": "AF99EF",
+                "Progression+Useful": "AF99EF",
+            }
+            if item_class_names is None:
+                # backwards compatibility for pre-API5 slot data
+                self.item_class_names = {
+                    0: "Filler",
+                    1: "Progression",
+                    2: "Useful",
+                    3: "Progression+Useful",
+                    4: "Trap",
+                    5: "Progression",  # progression+trap
+                    6: "Useful",  # useful+trap
+                    7: "Progression+Useful",  # progression+useful+trap
+                }
+            else:
+                # json doesn't allow integer dictionary keys
+                self.item_class_names = {
+                    int(int_value): name for int_value, name in item_class_names.items()
+                }
+                for item_class_name in self.item_class_names.values():
+                    if item_class_name in self.item_class_to_colour:
+                        continue
+                    self.item_class_to_colour[item_class_name] = generate_colour_for_name(item_class_name)
             self.mutation_rate_source = slot_data.get("mutation_rate_source", MutationRateSource.default)
             self.mutation_rate_limit = slot_data.get("mutation_rate_limit", MutationRateLimit.default)
             self.mutation_rate_endpoint = slot_data.get("mutation_rate_endpoint", MutationRateEndpoint.default)
@@ -1674,26 +1718,11 @@ async def main(arguments: Sequence[str] | None):
     await ctx.shutdown()
 
 
-def calc_unfinished_nodes(
-    ctx: SC2Context
-) -> tuple[list[int], dict[int, list[int]], list[int], set[int]]:
-    unfinished_missions: set[int] = set()
-
-    available_missions, available_layouts, available_campaigns = calc_available_nodes(ctx)
-
-    for mission_id in available_missions:
-        objectives = set(ctx.locations_for_mission_id(mission_id))
-        if objectives:
-            objectives_completed = ctx.checked_locations & objectives
-            if len(objectives_completed) < len(objectives):
-                unfinished_missions.add(mission_id)
-
-    return available_missions, available_layouts, available_campaigns, unfinished_missions
-
 def is_mission_available(ctx: SC2Context, mission_id_to_check: int) -> bool:
     available_missions, _, _ = calc_available_nodes(ctx)
 
     return mission_id_to_check in available_missions
+
 
 def calc_available_nodes(ctx: SC2Context) -> tuple[list[int], dict[int, list[int]], list[int]]:
     beaten_missions: set[int] = {mission_id for mission_id in ctx.mission_id_to_entry_rules if ctx.is_mission_completed(mission_id)}

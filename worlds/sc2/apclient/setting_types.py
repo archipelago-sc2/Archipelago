@@ -121,5 +121,3 @@ def print_colour(colour: IColour, prefix="") -> str:
         return colour_to_name[colour]
     return hex_colour(colour, prefix)
 
-
-
