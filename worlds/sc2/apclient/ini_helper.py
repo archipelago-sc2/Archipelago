@@ -194,7 +194,7 @@ def ini_sanitize_utf8(filename: str, raw_bytes: bytes, logger: Logger) -> str:
     lines = []
     for line_number, raw_line in enumerate(raw_lines, start=1):
         try:
-            line = raw_line.decode('utf-8')
+            line = raw_line.rstrip(b'\r').decode('utf-8')
             lines.append(line)
         except UnicodeDecodeError as ex:
             logger.warning(f"file {filename} line {line_number}:\nInvalid utf-8, skipping line: {ex}")
