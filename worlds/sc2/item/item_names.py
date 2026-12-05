@@ -382,7 +382,7 @@ WRAITH_BASELINE_ADDONLESS                          = "Baseline Addon-less (Wrait
 WRAITH_DISPLACEMENT_FIELD                          = "Displacement Field (Wraith)"
 WRAITH_PROGRESSIVE_TOMAHAWK_POWER_CELLS            = "Progressive Tomahawk Power Cells (Wraith)"
 WRAITH_TRIGGER_OVERRIDE                            = "Trigger Override (Wraith)"
-WRAITH_INTERNAL_TECH_MODULE                        = "Internal Tech Module (Wraith)"
+WRAITH_LONG_RANGE_TOMAHAWK                         = "Long-Range Tomahawk (Wraith)"
 WRAITH_RESOURCE_EFFICIENCY                         = "Resource Efficiency (Wraith)"
 
 # Terran Building upgrades
