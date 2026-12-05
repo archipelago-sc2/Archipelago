@@ -118,6 +118,10 @@ class SC2World(World):
 
     item_name_groups = item_groups.item_name_groups  # type: ignore[assignment]
     location_name_groups = location_groups.get_location_groups()
+    item_classifications = {
+        item_name: item_info.user_class
+        for item_name, item_info in item_tables.item_table.items()
+    }
 
     required_client_version = 0, 6, 4
 
@@ -310,7 +314,7 @@ class SC2World(World):
             # Attempt to solve being locked by Kerrigan level requirements
             self._fill_needed_items(lambda: self.multiworld.get_all_state(), [item_names.KERRIGAN_LEVELS_1], 70)
 
-    def _fill_needed_items(self, all_state_getter: Callable[[],CollectionState], items_to_use: list[str], max_attempts: int) -> None:
+    def _fill_needed_items(self, all_state_getter: Callable[[], CollectionState], items_to_use: list[str], max_attempts: int) -> None:
         """
         Helper for pre-fill, seeks if the world is actually solvable and inserts items to start inventory if necessary.
         :param all_state_getter:
@@ -324,7 +328,7 @@ class SC2World(World):
             for location in self.location_cache:
                 if not (
                     all_state.can_reach_location(location.name, self.player)
-                    and all_state.can_reach_region(location.parent_region.name, self.player)
+                    and all_state.can_reach_region(location.parent_region.name, self.player)  # type: ignore[union-attr]
                 ):
                     location_failed = True
                     break

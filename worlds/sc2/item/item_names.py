@@ -377,10 +377,12 @@ WIDOW_MINE_DRILLING_CLAWS                          = "Drilling Claws (Widow Mine
 WIDOW_MINE_EXECUTIONER_MISSILES                    = "Executioner Missiles (Widow Mine)"
 WIDOW_MINE_RESOURCE_EFFICIENCY                     = "Resource Efficiency (Widow Mine)"
 WRAITH_ADVANCED_LASER_TECHNOLOGY                   = "Advanced Laser Technology (Wraith)"
+WRAITH_BASELINE_COST                               = "Baseline Cost (Wraith Baseline)"
+WRAITH_BASELINE_ADDONLESS                          = "Baseline Addon-less (Wraith Baseline)"
 WRAITH_DISPLACEMENT_FIELD                          = "Displacement Field (Wraith)"
 WRAITH_PROGRESSIVE_TOMAHAWK_POWER_CELLS            = "Progressive Tomahawk Power Cells (Wraith)"
 WRAITH_TRIGGER_OVERRIDE                            = "Trigger Override (Wraith)"
-WRAITH_INTERNAL_TECH_MODULE                        = "Internal Tech Module (Wraith)"
+WRAITH_LONG_RANGE_TOMAHAWK                         = "Long-Range Tomahawk (Wraith)"
 WRAITH_RESOURCE_EFFICIENCY                         = "Resource Efficiency (Wraith)"
 
 # Terran Building upgrades

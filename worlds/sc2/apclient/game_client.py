@@ -17,7 +17,6 @@ from . import banks, user_paths
 from .failable import Error
 from .transfer_data import normalized_unit_types
 from .. import options, locations, item, rules
-from .. import SC2World
 from ..item import item_tables, item_names, item_groups, item_mod_ids
 from ..item import FactionlessItemType
 from ..mission_tables import (
@@ -117,11 +116,11 @@ class MissionClient:
         self.setup_pending = True
         try:
             error = self.write_setup_banks()
+            if isinstance(error, Error):
+                logger.error(error.message)
+                return False
         except OSError as error:
             logger.error("Could not refresh mission banks: %s", error)
-            return False
-        if isinstance(error, Error):
-            logger.error(error.message)
             return False
         self.last_received_update = len(self.ctx.items_received)
         self.setup_pending = False
@@ -143,20 +142,24 @@ class MissionClient:
         uncollected_objectives: list[int] = self.get_uncollected_objectives()
         if self.ctx.difficulty_override >= 0:
             difficulty = calc_difficulty(self.ctx.difficulty_override)
+        elif self.ctx.settings.game.game_difficulty != "default":
+            difficulty = self.ctx.settings.game.game_difficulty[0].upper()
         else:
             difficulty = calc_difficulty(self.ctx.difficulty)
-        if self.ctx.game_speed_override >= 0:
-            game_speed = self.ctx.game_speed_override
-        else:
-            game_speed = self.ctx.game_speed
-        skip_cutscenes = 1 if SC2World.settings.game_skip_cutscenes else 0
-        disable_forced_camera = 1 if SC2World.settings.game_disable_forced_camera else 0
+        game_speed = (
+            self.ctx.game_speed
+            if self.ctx.settings.game.game_speed == "default"
+            else self.ctx.GAME_SPEED_MAP[self.ctx.settings.game.game_speed]
+        )
+        skip_cutscenes = 1 if self.ctx.settings.game.skip_cutscenes else 0
+        disable_forced_camera = 1 if self.ctx.settings.game.disable_forced_camera else 0
         nova_presence = 0  # unused for now
         if is_kerrigan_primal(self.ctx, kerrigan_level):
             primal_item = item_tables.item_table[item_names.KERRIGAN_PRIMAL_FORM]
             primal_id = item_mod_ids.item_id_table[item_names.KERRIGAN_PRIMAL_FORM]
             start_items[primal_item.race][primal_id.item_type.flag_word] |= 1 << primal_id.index
         error = banks.send_options(
+            self.ctx,
             f" {difficulty}"
             f" {generic_upgrade_options}"
             f" {self.ctx.all_in_choice}"
@@ -188,6 +191,7 @@ class MissionClient:
         if uncollected_objectives:
             objectives = " ".join(f"{str(objective)}" for objective in uncollected_objectives)
         return banks.send_core_options(
+            self.ctx,
             self.get_resources(start_items),
             self.get_bigger_resource_fields(start_items),
             self.get_colors(),
@@ -370,7 +374,7 @@ class MissionClient:
                 ]
             else:
                 game_warnings = warnings
-            error = banks.send_ap_message(game_warnings)
+            error = banks.send_ap_message(self.ctx, game_warnings)
             if isinstance(error, Error):
                 logger.error(error.message)
 
@@ -385,7 +389,7 @@ class MissionClient:
             "WARNING OVERRIDE: Mission checks were re-enabled from the running SC2 mission."
         )
         logger.warning(warning)
-        error = banks.send_ap_message([warning])
+        error = banks.send_ap_message(self.ctx, [warning])
         if isinstance(error, Error):
             logger.error(error.message)
 
@@ -426,7 +430,7 @@ class MissionClient:
                 logger.debug("sc2 process exited")
                 return
         game_state = 0
-        error = banks.send_ap_messages_from_queue(self.ctx.announcements)
+        error = banks.send_ap_messages_from_queue(self.ctx, self.ctx.announcements)
         if isinstance(error, Error):
             logger.error(error.message)
             return
@@ -443,7 +447,7 @@ class MissionClient:
                     non_ap_units.add(unit_id)
             if len(non_ap_units) > 0:
                 logger.info(f"Void Trade tried to send non-AP units: {', '.join(non_ap_units)}")
-                banks.send_trade_received("FailNonAPUnits")
+                banks.send_trade_received(self.ctx, "FailNonAPUnits")
                 self.ctx.trade_underway = True
             else:
                 self.ctx.trade_response = None
@@ -471,12 +475,12 @@ class MissionClient:
         if game_state & 1:
             self.update_number += 1
             if self.update_number == 0:
-                error = banks.send_ap_message(["Archipelago Connected"])
+                error = banks.send_ap_message(self.ctx, ["Archipelago Connected"])
                 if isinstance(error, Error):
                     logger.error(error.message)
                     return
 
-        if banks.update_prompt():
+        if banks.update_prompt(self.ctx):
             self.last_received_update = 0
 
         if self.last_received_update < len(self.ctx.items_received):
@@ -536,7 +540,7 @@ class MissionClient:
 
             # Send Void Trade results
             if self.ctx.trade_response is not None and self.trade_reply_cooldown == 0:
-                error = banks.send_ap_message([self.ctx.trade_response])
+                error = banks.send_ap_message(self.ctx, [self.ctx.trade_response])
                 if isinstance(error, Error):
                     logger.error(error.message)
                     return
@@ -549,15 +553,15 @@ class MissionClient:
         if not in_game:
             return
         try:
-            error = banks.send_ap_message([message])
+            error = banks.send_ap_message(self.ctx, [message])
+            if isinstance(error, Error):
+                logger.error(error.message)
         except OSError as error:
             logger.error("Could not send save-load status: %s", error)
             return
-        if isinstance(error, Error):
-            logger.error(error.message)
 
     def get_locations(self) -> int:
-        result = banks.read_location_info()
+        result = banks.read_location_info(self.ctx)
         if isinstance(result, Error):
             return 0
         (
@@ -614,13 +618,13 @@ class MissionClient:
         return 0
 
     def get_trade_units_sent(self) -> str:
-        result = banks.read_trade_units()
+        result = banks.read_trade_units(self.ctx)
         if isinstance(result, Error):
             return ""
         return result
 
     def get_trade_receive_request(self) -> str:
-        result = banks.read_trade_receive_request()
+        result = banks.read_trade_receive_request(self.ctx)
         if isinstance(result, Error):
             return ""
         return result
@@ -719,6 +723,7 @@ class MissionClient:
 
     def update_tech(self, current_items: dict[SC2Race, list[int]], kerrigan_level: int) -> None | Error[str]:
         return banks.send_items(
+            self.ctx,
             self.get_terran_tech(current_items),
             self.get_zerg_tech(current_items),
             self.get_protoss_tech(current_items),
@@ -728,6 +733,7 @@ class MissionClient:
 
     def update_core_options(self, current_items: dict[SC2Race, list[int]]) -> None | Error[str]:
         return banks.send_core_options(
+            self.ctx,
             self.get_resources(current_items),
             self.get_bigger_resource_fields(current_items),
             self.get_colors(),
@@ -742,7 +748,7 @@ class MissionClient:
 
 
 def launch_game_client(ctx: 'SC2Context', mission_id: int) -> MissionClient | Error[str]:
-    error = banks.file_cleanup()
+    error = banks.file_cleanup(ctx)
     if isinstance(error, Error):
         return error
     if ctx.slot is None:
@@ -761,22 +767,40 @@ def launch_game_client(ctx: 'SC2Context', mission_id: int) -> MissionClient | Er
 
 def launch_mission(ctx: 'SC2Context', mission_id: int) -> subprocess.Popen | Error[str]:
     logger.info(f"Launching {lookup_id_to_mission[mission_id].mission_name}.")
-    sc2_install_dir = user_paths.get_sc2_install_dir()
+    sc2_install_dir = user_paths.get_sc2_install_dir(ctx)
     if isinstance(sc2_install_dir, Error):
         return sc2_install_dir
     sc2_switcher_exe = os.path.join(sc2_install_dir, "Support64", "SC2Switcher_x64.exe")
-    difficulty = ctx.difficulty if ctx.difficulty_override < 0 else ctx.difficulty_override
+    if ctx.difficulty_override >= 0:
+        difficulty = ctx.difficulty_override
+    elif ctx.settings.game.game_difficulty != "default":
+        difficulty = {
+            "casual": options.GameDifficulty.option_casual,
+            "normal": options.GameDifficulty.option_normal,
+            "hard": options.GameDifficulty.option_hard,
+            "brutal": options.GameDifficulty.option_brutal,
+        }[ctx.settings.game.game_difficulty]
+    else:
+        difficulty = ctx.difficulty
     # Note(mm): SC2Switcher accepts difficulty on a scale of 1~4, the Archipelago option is 0~3, though
     difficulty = min(4, difficulty + 1)
-    speed = ctx.game_speed if ctx.game_speed_override < 0 else ctx.game_speed_override
+    speed = (
+        ctx.game_speed
+        if ctx.settings.game.game_speed == "default"
+        else ctx.GAME_SPEED_MAP[ctx.settings.game.game_speed]
+    )
     TRIGDEBUG = False
     mission = lookup_id_to_mission[mission_id]
     map_path = os.path.join("ArchipelagoCampaign", mission.campaign.folder, mission.map_file + ".SC2Map")
+    display_map = {
+        "windowed": "0",
+        "borderless": "1",
+        "fullscreen": "2",
+    }
     command_line = [
         sc2_switcher_exe,
         "-run", map_path,
-        # Note(mm): displaymode 2 is available for true fullscreen
-        "-displaymode", ("0" if SC2World.settings.game_windowed_mode else "1"),
+        "-displaymode", display_map[ctx.settings.game.windowed_mode],
         "-difficulty", str(difficulty),
     ]
 
@@ -793,7 +817,7 @@ def launch_mission(ctx: 'SC2Context', mission_id: int) -> subprocess.Popen | Err
     #     "-tempDir", temp_dir,
     #     "-run", map_path,
     #     # Note(mm): displaymode 2 is available for true fullscreen
-    #     "-displaymode", ("0" if SC2World.settings.game_windowed_mode else "1"),
+    #     "-displaymode", display_map[ctx.settings.game.windowed_mode],
     #     "-difficulty", str(difficulty),
     #     '-verbose',
     # ]
@@ -811,10 +835,10 @@ def launch_mission(ctx: 'SC2Context', mission_id: int) -> subprocess.Popen | Err
             return subprocess.Popen(command_line, cwd=working_directory)
 
     # Linux
-    wine = user_paths.get_wine_path()
+    wine = user_paths.get_wine_path(ctx)
     if isinstance(wine, Error):
         return wine
-    wine_prefix = user_paths.get_wine_prefix()
+    wine_prefix = user_paths.get_wine_prefix(ctx)
     if isinstance(wine_prefix, Error):
         return wine_prefix
     command_line = [wine] + command_line
@@ -859,9 +883,9 @@ class DllDirectory:
     def get() -> str | None:
         if Utils.is_windows:
             import ctypes
-            n = ctypes.windll.kernel32.GetDllDirectoryW(0, None)
+            n = ctypes.windll.kernel32.GetDllDirectoryW(0, None)  # type: ignore[attr-defined]
             buf = ctypes.create_unicode_buffer(n)
-            ctypes.windll.kernel32.GetDllDirectoryW(n, buf)
+            ctypes.windll.kernel32.GetDllDirectoryW(n, buf)  # type: ignore[attr-defined]
             return buf.value
         # NOTE: other OS may support os.environ["LD_LIBRARY_PATH"], but this fix is windows-specific
         return None
@@ -870,7 +894,7 @@ class DllDirectory:
     def set(s: str | None) -> bool:
         if Utils.is_windows:
             import ctypes
-            return ctypes.windll.kernel32.SetDllDirectoryW(s) != 0
+            return ctypes.windll.kernel32.SetDllDirectoryW(s) != 0  # type: ignore[attr-defined]
         # NOTE: other OS may support os.environ["LD_LIBRARY_PATH"], but this fix is windows-specific
         return False
 
@@ -909,8 +933,8 @@ def windows_get_sc2_pid() -> int | None:
     # Note(mm): Without this, running on Windows with a cx_freeze install causes
     # a window to pop up every time.
     # Suggestion from StackOverflow: https://stackoverflow.com/a/22639920
-    startupinfo = subprocess.STARTUPINFO()
-    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startupinfo = subprocess.STARTUPINFO()  # type: ignore[attr-defined]
+    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW  # type: ignore[attr-defined]
     result_bytes = subprocess.check_output(["tasklist"], startupinfo=startupinfo)
     lines = result_bytes.split(b"\r\n")
     for line_bytes in lines:
@@ -943,8 +967,8 @@ def is_pid_running(pid: int | None) -> bool:
 
 
 def windows_is_pid_running(pid: int) -> bool:
-    startupinfo = subprocess.STARTUPINFO()
-    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startupinfo = subprocess.STARTUPINFO()  # type: ignore[attr-defined]
+    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW  # type: ignore[attr-defined]
     result_bytes = subprocess.check_output(["tasklist", "/FI", f"PID eq {pid}"], startupinfo=startupinfo)
     return b"SC2_x64.exe" in result_bytes
 
@@ -1306,6 +1330,14 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
             mutator_item = item_tables.item_table[mutator]
             mutator_item_id = item_mod_ids.item_id_table[mutator]
             accumulators[mutator_item.race][mutator_item_id.item_type.flag_word] += 1 << mutator_item_id.index
+
+    # Baseline items handling
+    if ctx.settings.balance.wraith_cost == 'modded':
+        baseline_item_id = item_mod_ids.item_id_table[item_names.WRAITH_BASELINE_COST]
+        accumulators[SC2Race.TERRAN][baseline_item_id.item_type.flag_word] |= 1 << baseline_item_id.index
+    if ctx.settings.balance.wraith_addon_requirement == 'modded':
+        baseline_item_id = item_mod_ids.item_id_table[item_names.WRAITH_BASELINE_ADDONLESS]
+        accumulators[SC2Race.TERRAN][baseline_item_id.item_type.flag_word] |= 1 << baseline_item_id.index
 
     return accumulators
 
