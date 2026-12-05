@@ -209,7 +209,7 @@ item_id_table = {
     item_names.WIDOW_MINE_LINGERING_CONCEALMENT:              ItemModInfo(TerranItemType.Item, 120),
     item_names.MEDIVAC_ADVANCED_CLOAKING_FIELD:               ItemModInfo(TerranItemType.Item, 121),
     item_names.WRAITH_TRIGGER_OVERRIDE:                       ItemModInfo(TerranItemType.Item, 122),
-    item_names.WRAITH_INTERNAL_TECH_MODULE:                   ItemModInfo(TerranItemType.Item, 123),
+    item_names.WRAITH_LONG_RANGE_TOMAHAWK:                    ItemModInfo(TerranItemType.Item, 123),
     item_names.WRAITH_RESOURCE_EFFICIENCY:                    ItemModInfo(TerranItemType.Item, 124),
     item_names.VIKING_SHREDDER_ROUNDS:                        ItemModInfo(TerranItemType.Item, 125),
     item_names.VIKING_WILD_MISSILES:                          ItemModInfo(TerranItemType.Item, 126),
