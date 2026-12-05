@@ -17,26 +17,36 @@ TGameSpeed = Literal["default", "slower", "slow", "normal", "fast", "faster"]
 
 
 PRESET_COLOURS = {
-    "white": TColour(229/255, 229/255, 229/255),
+    "white": TColour(255/255, 255/255, 255/255),
     "black": TColour(0/255, 0/255, 0/255),
-    "grey": TColour(128/255, 128/255, 128/255),
-    "gray": TColour(128/255, 128/255, 128/255),
-    "red": TColour(216/255, 51/255, 25/255),
-    "orange": TColour(255/255, 155/255, 50/255),
-    "yellow": TColour(255/255, 229/255, 76/255),
-    "green": TColour(43/255, 180/255, 43/255),
-    "cyan": TColour(51/255, 229/255, 229/255),
-    "blue": TColour(76/255, 102/255, 255/255),
-    "purple": TColour(174/255, 53/255, 255/255),
-    "pink": TColour(225/255, 70/255, 214/255),
+    "bright grey": TColour(180/255, 180/255, 180/255),
+    "bright gray": TColour(180/255, 180/255, 180/255),
+    "bright red": TColour(216/255, 51/255, 25/255),
+    "bright orange": TColour(255/255, 155/255, 50/255),
+    "bright yellow": TColour(255/255, 229/255, 76/255),
+    "bright green": TColour(43/255, 180/255, 43/255),
+    "bright cyan": TColour(51/255, 229/255, 229/255),
+    "bright blue": TColour(76/255, 102/255, 255/255),
+    "bright purple": TColour(174/255, 53/255, 255/255),
+    "bright pink": TColour(225/255, 70/255, 214/255),
     "default terran": TColour(0x15/255, 0x49/255, 0x3b/255),
     "default zerg": TColour(0x57/255, 0x39/255, 0x20/255),
     "default protoss": TColour(0x30/255, 0x3d/255, 0x57/255),
 }
 for _name, _base_colour in PRESET_COLOURS.copy().items():
+    if _name.startswith("bright "):
+        _base_name = _name.split(" ")[1]
+        PRESET_COLOURS[_base_name] = TColour(_base_colour[0]*0.5, _base_colour[1]*0.5, _base_colour[2]*0.5)
+        PRESET_COLOURS[f"dark {_base_name}"] = TColour(_base_colour[0]*0.25, _base_colour[1]*0.25, _base_colour[2]*0.25)
+        continue
     if _name == "black":
         continue
     PRESET_COLOURS[f"dark {_name}"] = TColour(_base_colour[0]*0.5, _base_colour[1]*0.5, _base_colour[2]*0.5)
+    PRESET_COLOURS[f"bright {_name}"] = TColour(
+        min(_base_colour[0]*2, 1.0),
+        min(_base_colour[1]*2, 1.0),
+        min(_base_colour[2]*2, 1.0),
+    )
 
 
 def parse_colour(colour: Any, default: TColour) -> tuple[str, TColour]:
