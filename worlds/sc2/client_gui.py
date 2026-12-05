@@ -33,13 +33,10 @@ from . import locations
 from .locations import LocationType
 from .options import LocationInclusion, MissionOrderScouting
 from . import SC2World
+from .apclient import setting_types
 
 
-if TYPE_CHECKING:
-    from .apclient.setting_types import TColour
-
-
-def convert_button_colour(colour: 'TColour') -> tuple[float, float, float]:
+def convert_button_colour(colour: setting_types.FColour) -> tuple[float, float, float]:
     baseline_colour = 0.345  # the button graphic is grey, with this value in each color channel
     return colour.r / baseline_colour, colour.g / baseline_colour, colour.b / baseline_colour
 
@@ -439,18 +436,15 @@ class SC2Manager(GameManager):
         available_missions: list[int], available_layouts: dict[int, List[int]], available_campaigns: list[int],
         unfinished_missions: Iterable[int]
     ) -> Tuple[str, str]:
-        COLOR_MISSION_IMPORTANT = "6495ED" # blue
-        COLOR_MISSION_UNIMPORTANT = "A0BEF4" # lighter blue
-        COLOR_MISSION_CLEARED = "FFFFFF" # white
-        COLOR_MISSION_LOCKED = "A9A9A9" # gray
-        COLOR_PARENT_LOCKED = "848484" # darker gray
-        COLOR_MISSION_FINAL = "FFBC95" # orange
-        COLOR_MISSION_FINAL_LOCKED = "D0C0BE" # gray + orange
-        COLOR_FINAL_PARENT_LOCKED = "D0C0BE" # gray + orange
-        COLOR_FINAL_MISSION_REMINDER = "FF5151" # light red
-        COLOR_VICTORY_LOCATION = "FFC156" # gold
-        COLOR_TOOLTIP_DONE = "51FF51" # light green
-        COLOR_TOOLTIP_NOT_DONE = "FF5151" # light red
+        COLOR_MISSION_AVAILABLE = setting_types.hex_colour(ctx.settings.client.mission_available_text_colour)
+        COLOR_MISSION_CLEARED = setting_types.hex_colour(ctx.settings.client.mission_cleared_text_colour)
+        COLOR_MISSION_LOCKED = setting_types.hex_colour(ctx.settings.client.mission_locked_text_colour)
+        COLOR_MISSION_FINAL = setting_types.hex_colour(ctx.settings.client.mission_final_text_colour)
+        COLOR_MISSION_FINAL_LOCKED = setting_types.hex_colour(ctx.settings.client.mission_final_locked_text_colour)
+        COLOR_FINAL_MISSION_REMINDER = "FF5151"  # light red
+        COLOR_VICTORY_LOCATION = "FFC156"  # gold
+        COLOR_TOOLTIP_DONE = "51FF51"  # light green
+        COLOR_TOOLTIP_NOT_DONE = "FF5151"  # light red
 
         text = mission_obj.mission_name
         tooltip: str = ""
@@ -472,10 +466,7 @@ class SC2Manager(GameManager):
 
         # Map has uncollected locations
         if mission_id in unfinished_missions:
-            if self.any_valuable_locations(mission_remaining_locations):
-                text = f"[color={COLOR_MISSION_IMPORTANT}]{text}[/color]"
-            else:
-                text = f"[color={COLOR_MISSION_UNIMPORTANT}]{text}[/color]"
+            text = f"[color={COLOR_MISSION_AVAILABLE}]{text}[/color]"
         elif mission_id in available_missions:
             text = f"[color={COLOR_MISSION_CLEARED}]{text}[/color]"
         # Map requirements not met
@@ -485,12 +476,12 @@ class SC2Manager(GameManager):
             layout_has_rule = layout_rule.amount > 0
             extra_reqs = False
             if campaign_locked:
-                text = f"[color={COLOR_PARENT_LOCKED}]{text}[/color]"
+                text = f"[color={COLOR_MISSION_LOCKED}]{text}[/color]"
                 tooltip += "To unlock this campaign, "
                 shown_rule = campaign_rule
                 extra_reqs = layout_has_rule or mission_has_rule
             elif layout_locked:
-                text = f"[color={COLOR_PARENT_LOCKED}]{text}[/color]"
+                text = f"[color={COLOR_MISSION_LOCKED}]{text}[/color]"
                 tooltip += "To unlock this questline, "
                 shown_rule = layout_rule
                 extra_reqs = mission_has_rule
@@ -524,8 +515,6 @@ class SC2Manager(GameManager):
         if mission_id in self.ctx.final_mission_ids:
             if mission_id in available_missions:
                 text = f"[color={COLOR_MISSION_FINAL}]{mission_obj.mission_name}[/color]"
-            elif campaign_locked or layout_locked:
-                text = f"[color={COLOR_FINAL_PARENT_LOCKED}]{mission_obj.mission_name}[/color]"
             else:
                 text = f"[color={COLOR_MISSION_FINAL_LOCKED}]{mission_obj.mission_name}[/color]"
             if tooltip and not exit_for:
@@ -552,7 +541,7 @@ class SC2Manager(GameManager):
         if remaining_count > 0:
             if tooltip:
                 tooltip += "\n\n"
-            tooltip += f"[b][color={COLOR_MISSION_IMPORTANT}]Uncollected locations[/color][/b]"
+            tooltip += f"[b][color={COLOR_MISSION_AVAILABLE}]Uncollected locations[/color][/b]"
             last_location_type = LocationType.VICTORY
             victory_printed = False
 
@@ -567,7 +556,7 @@ class SC2Manager(GameManager):
                 if location_type in (LocationType.VICTORY, LocationType.VICTORY_CACHE) and victory_printed:
                     continue
                 if location_type != last_location_type:
-                    tooltip += f"\n[color={COLOR_MISSION_IMPORTANT}]{self.get_location_type_title(location_type)}:[/color]"
+                    tooltip += f"\n[color={COLOR_MISSION_AVAILABLE}]{self.get_location_type_title(location_type)}:[/color]"
                     last_location_type = location_type
                 if location_type == LocationType.VICTORY:
                     victory_count = len([loc for loc in mission_remaining_locations if loc[0] in (LocationType.VICTORY, LocationType.VICTORY_CACHE)])
@@ -706,17 +695,6 @@ class SC2Manager(GameManager):
             result.remove(element)
 
         return sorted(result), plando_locations, count
-
-    def any_valuable_locations(self, available_locations: list[tuple[LocationType, str, int]]) -> bool:
-        for location_type, _, location_id in available_locations:
-            if (self.ctx.location_inclusions[location_type] == LocationInclusion.option_enabled
-                and all(
-                    self.ctx.location_inclusions_by_flag[flag] == LocationInclusion.option_enabled
-                    for flag in locations.location_id_to_flags(location_id)
-                )
-            ):
-                return True
-        return False
 
     def get_location_type_title(self, location_type: LocationType) -> str:
         title = location_type.name.title().replace("_", " ")
