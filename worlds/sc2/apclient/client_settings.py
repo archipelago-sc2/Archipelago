@@ -18,24 +18,24 @@ SETTINGS_FILE_PATH = f'~/Documents/Archipelago/{SETTINGS_FILE_NAME}'
 class PathSettings:
     sc2_install_path: str = field(
         default="",
-        metadata={"doc": "The path to your sc2 install folder; normally `C:/Program Files (x86)/StarCraft II`"},
+        metadata={"doc": "The path to your sc2 install folder; normally `C:/Program Files (x86)/StarCraft II`."},
     )
     sc2_documents_path: str = field(
         default="",
-        metadata={"doc": "The path to your sc2 documents folder; normally `~/Documents/StarCraft II`"},
+        metadata={"doc": "The path to your sc2 documents folder; normally `~/Documents/StarCraft II`."},
     )
     wine_path: str = field(
         default="",
         metadata={"doc":
             "Non-Windows. The path to your preferred wine executable; "
-            "defaults to WINE environment variable if not set"
+            "defaults to WINE environment variable if not set."
         },
     )
     wine_prefix: str = field(
         default="",
         metadata={"doc":
             "Non-Windows. The path to your preferred wine executable; "
-            "defaults to WINEPREFIX environment variable if not set"
+            "defaults to WINEPREFIX environment variable if not set."
         },
     )
 
@@ -88,7 +88,7 @@ class BalanceSettings:
     wraith_addon_requirement: Literal["vanilla", "modded"] = field(
         default="modded",
         metadata={
-            "doc": "Possible values: 'vanilla', 'modded'. 'modded' changes the Wraith to no longer require a tech lab",
+            "doc": "Possible values: 'vanilla', 'modded'. 'modded' changes the Wraith to no longer require a tech lab.",
         }
     )
 
