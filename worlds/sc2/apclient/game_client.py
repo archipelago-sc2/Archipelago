@@ -1077,7 +1077,10 @@ def windows_kill_pid(pid: int, forced: bool) -> None:
 
 def linux_kill_pid(pid: int, forced: bool) -> None:
     import signal
-    os.kill(pid, signal.SIGKILL)
+    if forced:
+        os.kill(pid, signal.SIGKILL)
+    else:
+        os.kill(pid, signal.SIGTERM)
 
 
 # ################################################################################################ #
