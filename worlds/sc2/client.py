@@ -736,7 +736,13 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             is_mod_installed_correctly(self.ctx)
             return True
         else:
-            sc2_logger.info(f"The current sc2 path is {self.ctx.settings.paths.sc2_install_path}")
+            if self.ctx.settings.paths.sc2_install_path:
+                sc2_logger.info(f"The current sc2 path override is '{self.ctx.settings.paths.sc2_install_path}'")
+            else:
+                sc2_logger.info(
+                    f"The current sc2 path is not overridden. "
+                    f"The current detected path is {user_paths.get_sc2_install_dir(self.ctx)}"
+                )
             sc2_logger.warning("When using set_path, you must type the path to your SC2 install directory, or 'default' to reset it.")
         user_paths.reset_cache()
         return False
