@@ -217,7 +217,7 @@ class TokenReader:
     def __init__(self, tokens: list[Token]) -> None:
         self.tokens = tokens
         self.index = 0
-        self.EOF_TOKEN = Token(TokenType.EOF, -1, tokens[-1].line_number, "<eof>")
+        self.EOF_TOKEN = Token(TokenType.EOF, -1, tokens[-1].line_number if tokens else 1, "<eof>")
 
     def peek(self) -> Token:
         if self.index >= len(self.tokens):
