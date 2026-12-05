@@ -142,6 +142,8 @@ class MissionClient:
         uncollected_objectives: list[int] = self.get_uncollected_objectives()
         if self.ctx.difficulty_override >= 0:
             difficulty = calc_difficulty(self.ctx.difficulty_override)
+        elif self.ctx.settings.game.game_difficulty != "default":
+            difficulty = self.ctx.settings.game.game_difficulty[0].upper()
         else:
             difficulty = calc_difficulty(self.ctx.difficulty)
         game_speed = (
@@ -769,7 +771,17 @@ def launch_mission(ctx: 'SC2Context', mission_id: int) -> subprocess.Popen | Err
     if isinstance(sc2_install_dir, Error):
         return sc2_install_dir
     sc2_switcher_exe = os.path.join(sc2_install_dir, "Support64", "SC2Switcher_x64.exe")
-    difficulty = ctx.difficulty if ctx.difficulty_override < 0 else ctx.difficulty_override
+    if ctx.difficulty_override >= 0:
+        difficulty = ctx.difficulty_override
+    elif ctx.settings.game.game_difficulty != "default":
+        difficulty = {
+            "casual": options.GameDifficulty.option_casual,
+            "normal": options.GameDifficulty.option_normal,
+            "hard": options.GameDifficulty.option_hard,
+            "brutal": options.GameDifficulty.option_brutal,
+        }[ctx.settings.game.game_difficulty]
+    else:
+        difficulty = ctx.difficulty
     # Note(mm): SC2Switcher accepts difficulty on a scale of 1~4, the Archipelago option is 0~3, though
     difficulty = min(4, difficulty + 1)
     speed = (
