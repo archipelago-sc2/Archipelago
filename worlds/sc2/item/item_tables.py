@@ -11,14 +11,14 @@ SC2_KEY_ITEM_ID_OFFSET = 4000
 SC2_KEY_ITEM_SECTION_SIZE = 1000
 PROG = ItemClassification.progression
 PROG_NO_BALANCE = ItemClassification.progression_skip_balancing
-TRAP = ItemClassification.trap
+CLASS_TRAP = ItemClassification.trap
 FILLER = ItemClassification.filler
 T = SC2Race.TERRAN
 Z = SC2Race.ZERG
 P = SC2Race.PROTOSS
 ANY = SC2Race.ANY
 
-# classifications
+# user-facing classifications
 TERRAN_UNIT = "Terran Unit"
 ZERG_UNIT = "Zerg Unit"
 PROTOSS_UNIT = "Protoss Unit"
@@ -40,6 +40,7 @@ SPEAR_OF_ADUN = "Spear of Adun Item"
 KERRIGAN_UPGRADE = "Kerrigan Upgrade"
 NOVA_UPGRADE = "Nova Upgrade"
 ARTANIS_UPGRADE = "Artanis Upgrade"
+USER_TRAP = "Trap"
 
 item_table = {
     # Terran units
@@ -414,22 +415,22 @@ item_table = {
     item_names.STARTING_MINERALS:            ItemData(1800, ANY, quantity=0, apclass=FILLER),
     item_names.STARTING_VESPENE:             ItemData(1801, ANY, quantity=0, apclass=FILLER),
     item_names.STARTING_SUPPLY:              ItemData(1802, ANY, quantity=0, apclass=FILLER),
-    item_names.NOTHING:                      ItemData(1803, ANY, quantity=0, apclass=TRAP),
+    item_names.NOTHING:                      ItemData(1803, ANY, quantity=0, apclass=FILLER),
     item_names.MAX_SUPPLY:                   ItemData(1804, ANY, quantity=0, apclass=FILLER),
     item_names.SHIELD_REGENERATION:          ItemData(1805, ANY, quantity=0, apclass=FILLER),
     item_names.BUILDING_CONSTRUCTION_SPEED:  ItemData(1806, ANY, quantity=0, apclass=FILLER),
     item_names.UPGRADE_RESEARCH_SPEED:       ItemData(1807, ANY, quantity=0, apclass=FILLER),
     item_names.UPGRADE_RESEARCH_COST:        ItemData(1808, ANY, quantity=0, apclass=FILLER),
-    item_names.REDUCED_MAX_SUPPLY:           ItemData(1850, ANY, quantity=0, apclass=TRAP),
+    item_names.REDUCED_MAX_SUPPLY:           ItemData(1850, ANY, quantity=0, apclass=CLASS_TRAP, user_class=USER_TRAP),
     item_names.MINERAL_FIELD_SIZE:           ItemData(1809, ANY, quantity=0, apclass=FILLER),
     item_names.VESPENE_GEYSER_SIZE:          ItemData(1810, ANY, quantity=0, apclass=FILLER),
 
 
     # Mutators
-    item_names.MUTATOR_GHOST_SPAWN:          ItemData(1851, ANY, quantity=5, apclass=TRAP),
-    item_names.MUTATOR_VOID_DUPLICATE:       ItemData(1852, ANY, quantity=5, apclass=TRAP),
-    item_names.MUTATOR_ENABLE_CLOAK:         ItemData(1853, ANY, apclass=TRAP),
-    item_names.MUTATOR_NYDUS_NETWORK:        ItemData(1854, ANY, quantity=5, apclass=TRAP),
+    item_names.MUTATOR_GHOST_SPAWN:          ItemData(1851, ANY, user_class=USER_TRAP, quantity=5, apclass=CLASS_TRAP),
+    item_names.MUTATOR_VOID_DUPLICATE:       ItemData(1852, ANY, user_class=USER_TRAP, quantity=5, apclass=CLASS_TRAP),
+    item_names.MUTATOR_ENABLE_CLOAK:         ItemData(1853, ANY, user_class=USER_TRAP, apclass=CLASS_TRAP),
+    item_names.MUTATOR_NYDUS_NETWORK:        ItemData(1854, ANY, user_class=USER_TRAP, quantity=5, apclass=CLASS_TRAP),
 
     # Nova items
     item_names.NOVA_GHOST_VISOR:             ItemData(1900, T, user_class=NOVA_UPGRADE, apclass=PROG),
