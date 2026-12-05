@@ -678,7 +678,7 @@ class ExcludeOverpoweredItems(Toggle):
 
 
 # Current maximum number of upgrades for a unit
-MAX_UPGRADES_OPTION = 13
+MAX_UPGRADES_OPTION = 14
 
 
 class EnsureGenericItems(Range):
@@ -892,7 +892,29 @@ class WarCouncilNerfs(Toggle):
     Controls whether most Protoss units can initially be found in a nerfed state, with upgrades restoring their stronger power level.
     For example, nerfed Zealots will lack the whirlwind upgrade until it is found as an item.
     """
-    display_name = "Allow Unit Nerfs"
+    display_name = "War Council Unit Nerfs"
+
+
+class GeneralUnitNerfs(Choice):
+    """
+    Nerfs several overpowered or dominant units and abilities, such as Infestor Mind Control, Marine range, etc.
+    Fine-tuned adjustments may be made with start inventory and locked items options.
+
+    Vanilla: Abilities and unit stats are available baseline as in vanilla
+    Itemized: Abilities and unit stats start nerfed, but may be restored to vanilla values by finding an item
+    Excluded: Abilities and unit stats are nerfed with no way to recover them
+
+    The current nerfs are:
+    U-238 Shells (Marine): reduces Marine range by 1
+    Servo Coolant (Siege Tank): Siege Tanks have a 20s cooldown on changing siege mode
+    Consume (Infestor): locks the Infestor's Consume ability
+    Neural Parasite (Infestor): locks the Infestor's Mind Control ability
+    Extended Thermal Lance (Colossus): reduces Colossus range by 2
+    """
+    option_vanilla = 0
+    option_itemized = 1
+    option_excluded = 2
+    display_name = "General Unit Nerfs"
 
 
 class SpearOfAdunPresence(Choice):
@@ -1617,6 +1639,41 @@ class VespenePerItem(Range):
             return cls(random_weighted_range(text, 1, 10) * 5)
         return super(VespenePerItem, cls).from_text(text)
 
+class MineralFieldPercentPerItem(Range):
+    """
+    Configures the percentage increase of Mineral Field size per item.
+    """
+    display_name = "Mineral Field Percent Per Item"
+    range_start = 0
+    range_end = 10
+    default = 5
+
+    @classmethod
+    def from_text(cls, text: str) -> Range:
+        text = text.lower()
+        if text.startswith("random"):
+            if text.startswith("random-range"):
+                return cls.custom_range(text)
+            return cls(random_weighted_range(text, 1, 10))
+        return super(MineralFieldPercentPerItem, cls).from_text(text)
+
+class VespeneGeyserPercentPerItem(Range):
+    """
+    Configures the percentage increase of Vespene Geyser size per item.
+    """
+    display_name = "Vespene Geyser Percent Per Item"
+    range_start = 0
+    range_end = 10
+    default = 5
+
+    @classmethod
+    def from_text(cls, text: str) -> Range:
+        text = text.lower()
+        if text.startswith("random"):
+            if text.startswith("random-range"):
+                return cls.custom_range(text)
+            return cls(random_weighted_range(text, 1, 10))
+        return super(VespeneGeyserPercentPerItem, cls).from_text(text)
 
 class StartingSupplyPerItem(Range):
     """
@@ -1704,6 +1761,8 @@ class FillerItemsDistribution(ItemDict):
         item_names.STARTING_MINERALS: 1,
         item_names.STARTING_VESPENE: 1,
         item_names.STARTING_SUPPLY: 1,
+        item_names.MINERAL_FIELD_SIZE: 1,
+        item_names.VESPENE_GEYSER_SIZE: 1,
         item_names.MAX_SUPPLY: 1,
         item_names.SHIELD_REGENERATION: 1,
         item_names.BUILDING_CONSTRUCTION_SPEED: 1,
@@ -1890,6 +1949,7 @@ class Starcraft2Options(PerGameCommonOptions):
     kerrigan_max_passive_abilities: KerriganMaxPassiveAbilities
     enable_morphling: EnableMorphling
     war_council_nerfs: WarCouncilNerfs
+    general_unit_nerfs: GeneralUnitNerfs
     spear_of_adun_presence: SpearOfAdunPresence
     spear_of_adun_present_in_no_build: SpearOfAdunPresentInNoBuild
     spear_of_adun_passive_ability_presence: SpearOfAdunPassiveAbilityPresence
@@ -1930,6 +1990,8 @@ class Starcraft2Options(PerGameCommonOptions):
     filler_percentage: FillerPercentage
     minerals_per_item: MineralsPerItem
     vespene_per_item: VespenePerItem
+    mineral_field_percent_per_item: MineralFieldPercentPerItem
+    vespene_geyser_percent_per_item: VespeneGeyserPercentPerItem
     starting_supply_per_item: StartingSupplyPerItem
     maximum_supply_per_item: MaximumSupplyPerItem
     maximum_supply_reduction_per_item: MaximumSupplyReductionPerItem
@@ -1956,6 +2018,7 @@ option_groups = [
         StarterUnit,
         RequiredTactics,
         WarCouncilNerfs,
+        GeneralUnitNerfs,
         DifficultyCurve,
     ]),
     OptionGroup("Primary Campaign Settings", [
@@ -2036,6 +2099,8 @@ option_groups = [
         FillerPercentage,
         MineralsPerItem,
         VespenePerItem,
+        MineralFieldPercentPerItem,
+        VespeneGeyserPercentPerItem,
         StartingSupplyPerItem,
         MaximumSupplyPerItem,
         MaximumSupplyReductionPerItem,

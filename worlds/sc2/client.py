@@ -470,6 +470,8 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             # Fillers
             'minerals_per_item': ConfigurableOptionInfo('minerals_per_item', options.MineralsPerItem, ConfigurableOptionType.INTEGER),
             'gas_per_item': ConfigurableOptionInfo('vespene_per_item', options.VespenePerItem, ConfigurableOptionType.INTEGER),
+            'mineral_field_percent_per_item': ConfigurableOptionInfo('mineral_field_percent_per_item', options.MineralFieldPercentPerItem, ConfigurableOptionType.INTEGER),
+            'vespene_geyser_percent_per_item': ConfigurableOptionInfo('vespene_geyser_percent_per_item', options.VespeneGeyserPercentPerItem, ConfigurableOptionType.INTEGER),
             'supply_per_item': ConfigurableOptionInfo('starting_supply_per_item', options.StartingSupplyPerItem, ConfigurableOptionType.INTEGER),
             'max_supply_per_item': ConfigurableOptionInfo('maximum_supply_per_item', options.MaximumSupplyPerItem, ConfigurableOptionType.INTEGER),
             'reduced_supply_per_item': ConfigurableOptionInfo('maximum_supply_reduction_per_item', options.MaximumSupplyReductionPerItem, ConfigurableOptionType.INTEGER),
@@ -884,6 +886,8 @@ class SC2Context(CommonContext):
         self.spear_of_adun_passive_present_in_no_build = SpearOfAdunPassivesPresentInNoBuild.option_false
         self.minerals_per_item: int = 15  # For backwards compat with games generated pre-0.4.5
         self.vespene_per_item: int =  15  # For backwards compat with games generated pre-0.4.5
+        self.mineral_field_percent_per_item: int = 5
+        self.vespene_geyser_percent_per_item: int =  5
         self.starting_supply_per_item: int = 2  # For backwards compat with games generated pre-0.4.5
         self.maximum_supply_per_item: int = 2
         self.maximum_supply_reduction_per_item: int = options.MaximumSupplyReductionPerItem.default
@@ -907,6 +911,7 @@ class SC2Context(CommonContext):
         self.mission_order_scouting = MissionOrderScouting.option_none
         self.mission_item_classification: dict[str, int] | None = None
         self.show_war_council_nerfs: int = 0
+        self.vanilla_nerf_state: int = 1
         self.mutation_rate_source = MutationRateSource.default
         self.mutation_rate_limit = MutationRateLimit.default
         self.mutation_rate_endpoint = MutationRateEndpoint.default
@@ -1140,6 +1145,7 @@ class SC2Context(CommonContext):
                 slot_data.get("player_color_nova", ColorChoice.option_dark_grey)
             )
             self.show_war_council_nerfs = slot_data.get("war_council_nerfs", WarCouncilNerfs.option_false)
+            self.vanilla_nerf_state = slot_data.get("vanilla_nerf_state", 1)
             self.mercenary_highlanders = slot_data.get("mercenary_highlanders", MercenaryHighlanders.option_false)
             self.generic_upgrade_missions = slot_data.get("generic_upgrade_missions", GenericUpgradeMissions.default)
             self.max_upgrade_level = slot_data.get("max_upgrade_level", MaxUpgradeLevel.default)
@@ -1165,6 +1171,8 @@ class SC2Context(CommonContext):
                 self.spear_of_adun_passive_present_in_no_build = slot_data.get("spear_of_adun_passive_present_in_no_build", SpearOfAdunPassivesPresentInNoBuild.option_false)
             self.minerals_per_item = slot_data.get("minerals_per_item", 15)
             self.vespene_per_item = slot_data.get("vespene_per_item", 15)
+            self.mineral_field_percent_per_item = slot_data.get("mineral_field_percent_per_item", 5)
+            self.vespene_geyser_percent_per_item = slot_data.get("vespene_geyser_percent_per_item", 5)
             self.starting_supply_per_item = slot_data.get("starting_supply_per_item", options.StartingSupplyPerItem.default)
             self.maximum_supply_per_item = slot_data.get("maximum_supply_per_item", options.MaximumSupplyPerItem.default)
             self.maximum_supply_reduction_per_item = slot_data.get("maximum_supply_reduction_per_item", options.MaximumSupplyReductionPerItem.default)
