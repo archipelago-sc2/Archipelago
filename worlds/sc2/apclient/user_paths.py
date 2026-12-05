@@ -33,7 +33,7 @@ SC2_INSTALL_ENV_VAR = "SC2PATH"
 
 def _get_wine_path(ctx: 'SC2Context') -> str:
     # @assume non-windows only
-    # host.yaml override
+    # sc2settings.ini override
     result: str | None = ctx.settings.paths.wine_path
     if result:
         result = os.path.expanduser(result)
@@ -67,14 +67,14 @@ def get_wine_path(ctx: 'SC2Context') -> str | Error[str]:
     if not _wine_path:
         return Error(
             "Error: Could not find a valid wine executable. "
-            f"Set one in host.yaml under sc2_options.wine_path or with environment variable {WINE_ENV_VAR}."
+            f"Set one in {SETTINGS_FILE_NAME} under paths.wine_path or with environment variable {WINE_ENV_VAR}."
         )
     return _wine_path
 
 
 def _get_wine_prefix(ctx: 'SC2Context') -> str:
     # @assume non-windows only
-    # host.yaml override
+    # sc2settings.ini override
     result: str | None = ctx.settings.paths.wine_prefix
     if result:
         result = os.path.expanduser(result)
@@ -120,14 +120,14 @@ def get_wine_prefix(ctx: 'SC2Context') -> str | Error[str]:
     if not _wine_prefix:
         return Error(
             "Error: Could not find a valid wine prefix. "
-            "Set one in host.yaml under sc2_options.wine_prefix "
+            f"Set one in {SETTINGS_FILE_NAME} under paths.wine_prefix "
             f"or with environment variable {WINE_PREFIX_ENV_VAR}."
         )
     return _wine_prefix
 
 
 def _get_sc2_docs_folder(ctx: 'SC2Context') -> str:
-    # host.yaml override
+    # sc2settings.ini override
     result: str | None = ctx.settings.paths.sc2_documents_path
     if result:
         result = os.path.expanduser(result)
@@ -195,7 +195,7 @@ def get_sc2_docs_folder(ctx: 'SC2Context') -> str | Error[str]:
     if not _sc2_docs_folder:
         return Error(
             f"Error: Could not find the {DOCUMENTS_SC2_DIRNAME} folder. "
-            "Set one in host.yaml under sc2_options.sc2_documents_path "
+            f"Set one in {SETTINGS_FILE_NAME} under paths.sc2_documents_path "
             f"or with environment variable {SC2_DOCS_ENV_VAR}."
         )
     return _sc2_docs_folder
@@ -223,17 +223,17 @@ def get_bank_folder(ctx: 'SC2Context') -> str | Error[str]:
 
 def _get_sc2_install_dir(ctx: 'SC2Context') -> str:
     # Resolution order:
-    # 1. host.yaml setting
+    # 1. sc2settings.ini setting
     # 2. SC2PATH environment variable
     # 3. contents of Documents/StarCraft II/ExecuteInfo.txt
     # 4. Hardcoded path based on platform
 
-    # host.yaml override
+    # sc2settings.ini override
     result: str | None = ctx.settings.paths.sc2_install_path
     if result:
         result = os.path.expanduser(result)
         if not os.path.isdir(result):
-            logger.warning(f"Warning: host.yaml sc2_install_path is not a folder: {result}")
+            logger.warning(f"Warning: {SETTINGS_FILE_NAME} sc2_install_path is not a folder: {result}")
         else:
             return result
 
@@ -317,7 +317,7 @@ def get_sc2_install_dir(ctx: 'SC2Context') -> str | Error[str]:
         return Error(
             f"Error: Could not find the Starcraft 2 install folder. "
             "Ensure sc2 is installed, and has been launched through the Blizzard launcher. "
-            "If issues persist, set the path in host.yaml under sc2_options.sc2_install_path "
+            f"If issues persist, set the path in {SETTINGS_FILE_NAME} under paths.sc2_install_path "
             f"or with environment variable {SC2_INSTALL_ENV_VAR}."
         )
     return _sc2_install_dir
