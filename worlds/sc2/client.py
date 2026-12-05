@@ -127,7 +127,7 @@ class ConfigurableOptionInfo(NamedTuple):
 class ConfigurableSettingInfo:
     group_name: str
     setting_name: str
-    option_class: Type[bool] | Type[str] | Type[int]
+    option_class: Type[bool] | Type[str] | Type[int] | tuple[str]
     help_text: str
 
 
@@ -197,35 +197,6 @@ class StarcraftClientProcessor(ClientCommandProcessor):
                     current_difficulty = self.ctx.difficulty_override
                 self.output("Current difficulty: " + ["Casual", "Normal", "Hard", "Brutal"][current_difficulty])
             self.output("To change the difficulty, add the name of the difficulty after the command.")
-            return False
-
-    @mark_raw
-    def _cmd_game_speed(self, game_speed: str = "") -> bool:
-        """Overrides the current game speed for the world.
-         Takes the arguments default, slower, slow, normal, fast, faster"""
-        arguments = game_speed.split()
-        num_arguments = len(arguments)
-
-        if num_arguments > 0:
-            speed_choice = arguments[0].lower()
-            if speed_choice in self.ctx.GAME_SPEED_MAP:
-                self.ctx.settings.game.game_speed = speed_choice
-            else:
-                self.output("Unable to parse game speed '" + arguments[0] + "'")
-                return False
-
-            self.output("Game speed set to " + speed_choice)
-            return True
-        else:
-            if self.ctx.game_speed == -1:
-                self.output("Please connect to a seed before checking game speed.")
-            else:
-                current_speed = self.ctx.settings.game.game_speed
-                if current_speed == "default":
-                    current_speed = list(self.ctx.GAME_SPEED_MAP)[self.ctx.game_speed]
-                self.output(f"Current game speed: {current_speed}")
-            self.output("To change the game speed, add the name of the speed after the command,"
-                        " or Default to select based on difficulty.")
             return False
 
     @mark_raw
@@ -479,7 +450,7 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             'lowest_max_supply': ConfigurableOptionInfo('lowest_maximum_supply', options.LowestMaximumSupply, ConfigurableOptionType.INTEGER),
             'research_cost_per_item': ConfigurableOptionInfo('research_cost_reduction_per_item', options.ResearchCostReductionPerItem, ConfigurableOptionType.INTEGER),
             # settings / adjustments
-            'speed': ConfigurableOptionInfo('game_speed', options.GameSpeed),
+            'speed': ConfigurableSettingInfo('game', 'game_speed', ("default", "slower", "slow", "normal", "fast", "faster"), "Override the world's default gamespeed; persists across client resets/connections"),
             'difficulty': ConfigurableOptionInfo('game_difficulty', options.GameDifficulty),
             'no_forced_camera': ConfigurableSettingInfo('game', 'disable_forced_camera', bool, "Stops the game from ever taking control over the player's camera"),
             'skip_cutscenes': ConfigurableSettingInfo('game', 'skip_cutscenes', bool, "Automatically skips all cutscenes except mission end cutscenes. Stops dialogue from halting progress"),
@@ -530,6 +501,8 @@ class StarcraftClientProcessor(ClientCommandProcessor):
                 if option.option_class == bool:
                     # Note(mm): Copying display order of choices in coreoptions.Toggle
                     help_message(f": false | true -- {option_help_text}\n")
+                elif isinstance(option.option_class, tuple):
+                    help_message(f": ({' | '.join(option.option_class)}) -- {option_help_text}\n")
                 elif issubclass(option.option_class, int):
                     help_message(f": integer -- {option_help_text}\n")
                 else:
@@ -551,7 +524,14 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             pass
         elif isinstance(option, ConfigurableSettingInfo):
             write_settings = True
-            if option.option_class == bool:
+            if isinstance(option.option_class, tuple):
+                if option_value not in option.option_class:
+                    self.output(f"{option_value} is not a valid value; must be one of {option.option_class}")
+                    write_settings = False
+                else:
+                    group = getattr(self.ctx.settings, option.group_name)
+                    setattr(group, option.setting_name, option_value)
+            elif option.option_class == bool:
                 group = getattr(self.ctx.settings, option.group_name)
                 if option_value == 'true':
                     setattr(group, option.setting_name, True)
@@ -981,18 +961,6 @@ class SC2Context(CommonContext):
     def trade_storage_slot(self) -> str:
         return f"{TRADE_DATASTORAGE_SLOT}{self.slot}"
 
-    def _apply_client_settings_to_options(self) -> None:
-        if self.settings.game.game_speed == 'slower':
-            self.game_speed = GameSpeed.option_slower
-        elif self.settings.game.game_speed == 'slow':
-            self.game_speed = GameSpeed.option_slow
-        elif self.settings.game.game_speed == 'normal':
-            self.game_speed = GameSpeed.option_normal
-        elif self.settings.game.game_speed == 'fast':
-            self.game_speed = GameSpeed.option_fast
-        elif self.settings.game.game_speed == 'faster':
-            self.game_speed = GameSpeed.option_faster
-
     def unpack_hero_presence(self, slot_data: Mapping[str, str | int]) -> dict[SC2Mission, int]:
         result: dict[SC2Mission, int] = {}
         for key, value in slot_data.items():
@@ -1080,8 +1048,6 @@ class SC2Context(CommonContext):
             self.game_speed = slot_data.get("game_speed", GameSpeed.option_default)
             self.all_in_choice = slot_data["all_in_map"]
             self.slot_data_version = slot_data.get("version", 2)
-
-            self._apply_client_settings_to_options()
 
             if self.slot_data_version < 4:
                 # Maintaining backwards compatibility with older slot data
