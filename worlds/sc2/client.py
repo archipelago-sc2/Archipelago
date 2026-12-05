@@ -982,15 +982,6 @@ class SC2Context(CommonContext):
         return f"{TRADE_DATASTORAGE_SLOT}{self.slot}"
 
     def _apply_client_settings_to_options(self) -> None:
-        if self.settings.game.game_difficulty == 'casual':
-            self.difficulty = GameDifficulty.option_casual
-        elif self.settings.game.game_difficulty == 'normal':
-            self.difficulty = GameDifficulty.option_normal
-        elif self.settings.game.game_difficulty == 'hard':
-            self.difficulty = GameDifficulty.option_hard
-        elif self.settings.game.game_difficulty == 'brutal':
-            self.difficulty = GameDifficulty.option_brutal
-
         if self.settings.game.game_speed == 'slower':
             self.game_speed = GameSpeed.option_slower
         elif self.settings.game.game_speed == 'slow':
