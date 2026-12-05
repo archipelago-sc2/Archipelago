@@ -65,10 +65,10 @@ class MissionClient:
 
     def __init__(self, ctx: 'SC2Context', mission_id: int, process: subprocess.Popen) -> None:
         self.update_number: int = -1
-        self.mission_completed = False
+        self.mission_completed = False  # Mission has Victory check collected
+        self.finished = False           # Mission reached Victory screen
         self.task: asyncio.Task | None = None
         self.running = True
-        self.finished = False
         self.ctx = ctx
         self.mission_id = mission_id
         self.next_missions: dict[int, SC2Mission] = {0 : lookup_id_to_mission[self.mission_id]}
@@ -122,6 +122,7 @@ class MissionClient:
         """Queue a complete setup, retaining a retry request if any bank write fails."""
         self.setup_pending = True
         self.finished = False
+        self.mission_completed = False
         try:
             error = self.write_setup_banks()
             if isinstance(error, Error):
@@ -131,7 +132,7 @@ class MissionClient:
             logger.error("Could not refresh mission banks: %s", error)
             return False
         self.last_received_update = len(self.ctx.items_received)
-        self.next_missions[0] = lookup_id_to_mission[self.mission_id]
+        self.next_missions = {0: lookup_id_to_mission[self.mission_id]}
         self.setup_pending = False
         return True
 
@@ -547,16 +548,20 @@ class MissionClient:
         elif update_option == banks.UpdateOption.RESTART:
             logger.debug("restarting current mission.")
             self.change_mission(0)
+            return
         elif update_option == banks.UpdateOption.NEXT and update_index > 0:
             logger.debug("starting new mission from victory screen.")
             self.change_mission(update_index)
+            return
         elif update_option == banks.UpdateOption.NEXT and update_index < 0:
             logger.debug("starting new mission from client.")
             self.change_mission(-1)
+            return
         elif update_option == banks.UpdateOption.QUIT:
             logger.debug("sending signal to quit the game.")
             if self.running and self.sc2_pid is not None:
                 kill_pid(self.sc2_pid, False)
+                return
 
         if self.last_received_update < len(self.ctx.items_received):
             current_items = calculate_items(self.ctx, self.mission_id)
@@ -600,7 +605,7 @@ class MissionClient:
                     self.mission_completed = True
 
                 if send_victory:
-                    print("Game Complete")
+                    logger.info("Game Complete")
                     await self.ctx.send_msgs([{"cmd": 'StatusUpdate', "status": ClientStatus.CLIENT_GOAL}])
                     self.mission_completed = True
                     self.ctx.finished_game = True
