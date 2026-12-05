@@ -546,15 +546,15 @@ class MissionClient:
                 next_maps = self.next_missions
             )
         elif update_option == banks.UpdateOption.RESTART:
-            logger.debug("restarting current mission.")
+            logger.info(f"Restarting {lookup_id_to_mission[self.mission_id].mission_name}.")
             self.change_mission(0)
             return
         elif update_option == banks.UpdateOption.NEXT and update_index > 0:
-            logger.debug("starting new mission from victory screen.")
+            logger.info(f"Launching {self.next_missions[update_index].mission_name} from victory screen.")
             self.change_mission(update_index)
             return
         elif update_option == banks.UpdateOption.NEXT and update_index < 0:
-            logger.debug("starting new mission from client.")
+            logger.info(f"Launching {self.next_missions[-1].mission_name} from client.")
             self.change_mission(-1)
             return
         elif update_option == banks.UpdateOption.QUIT:
