@@ -205,7 +205,7 @@ item_table = {
     item_names.WIDOW_MINE_LINGERING_CONCEALMENT:        ItemData(1329, T, apclass=PROG, parent=item_names.WIDOW_MINE),
     item_names.MEDIVAC_ADVANCED_CLOAKING_FIELD:         ItemData(1330, T, parent=item_names.MEDIVAC),
     item_names.WRAITH_TRIGGER_OVERRIDE:                 ItemData(1331, T, parent=item_names.WRAITH),
-    item_names.WRAITH_INTERNAL_TECH_MODULE:             ItemData(1332, T, parent=item_names.WRAITH),
+    item_names.WRAITH_LONG_RANGE_TOMAHAWK:              ItemData(1332, T, parent=item_names.WRAITH),
     item_names.WRAITH_RESOURCE_EFFICIENCY:              ItemData(1333, T, apclass=PROG, parent=item_names.WRAITH),
     item_names.VIKING_SHREDDER_ROUNDS:                  ItemData(1334, T, apclass=PROG, parent=item_names.VIKING),
     item_names.VIKING_WILD_MISSILES:                    ItemData(1335, T, parent=item_names.VIKING),

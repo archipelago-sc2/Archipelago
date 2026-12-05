@@ -209,7 +209,7 @@ item_id_table = {
     item_names.WIDOW_MINE_LINGERING_CONCEALMENT:              ItemModInfo(TerranItemType.Item, 120),
     item_names.MEDIVAC_ADVANCED_CLOAKING_FIELD:               ItemModInfo(TerranItemType.Item, 121),
     item_names.WRAITH_TRIGGER_OVERRIDE:                       ItemModInfo(TerranItemType.Item, 122),
-    item_names.WRAITH_INTERNAL_TECH_MODULE:                   ItemModInfo(TerranItemType.Item, 123),
+    item_names.WRAITH_LONG_RANGE_TOMAHAWK:                    ItemModInfo(TerranItemType.Item, 123),
     item_names.WRAITH_RESOURCE_EFFICIENCY:                    ItemModInfo(TerranItemType.Item, 124),
     item_names.VIKING_SHREDDER_ROUNDS:                        ItemModInfo(TerranItemType.Item, 125),
     item_names.VIKING_WILD_MISSILES:                          ItemModInfo(TerranItemType.Item, 126),
@@ -394,6 +394,8 @@ item_id_table = {
     item_names.FIELD_RESPONSE_THETA_PROMOTION_GRANTED:        ItemModInfo(TerranItemType.Item, 305),
     item_names.MARINE_U_238_SHELLS:                           ItemModInfo(TerranItemType.Item, 306),
     item_names.SIEGE_TANK_SERVO_COOLANT:                      ItemModInfo(TerranItemType.Item, 307),
+    item_names.WRAITH_BASELINE_COST:                          ItemModInfo(TerranItemType.Item, 328),
+    item_names.WRAITH_BASELINE_ADDONLESS:                     ItemModInfo(TerranItemType.Item, 329),
 
     item_names.PROGRESSIVE_FIRE_SUPPRESSION_SYSTEM:                ItemModInfo(TerranItemType.Progressive, 0),
     item_names.VULTURE_PROGRESSIVE_REPLENISHABLE_MAGAZINE:         ItemModInfo(TerranItemType.Progressive, 2),
