@@ -20,6 +20,7 @@ VEHICLE_UNITS = "Vehicle Units"
 VEHICLE_WEAPON_UNITS = "Vehicle Weapon Units"
 TERRAN_MERCENARIES = "Terran Mercenaries"
 NUKE_SOURCE = "Nuke Source"
+ROYAL_GUARD_UNITS = "Royal Guard Units"
 
 # Zerg
 ANY_NYDUS_WORM = "Any Nydus Worm"

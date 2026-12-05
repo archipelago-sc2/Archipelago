@@ -371,8 +371,8 @@ item_table = {
     item_names.EMPERORS_SHADOW_NEMESIS_ROUNDS:        ItemData(1782, T, parent=item_names.EMPERORS_SHADOW),
     item_names.SON_OF_KORHAL_THE_PRODIGAL_SON:        ItemData(1783, T, parent=item_names.SON_OF_KORHAL),
     item_names.SON_OF_KORHAL_SHIELD_OF_THE_DOMINION:  ItemData(1784, T, parent=item_names.SON_OF_KORHAL),
-    item_names.SON_OF_KORHAL_BUILD_A_BOOM:            ItemData(1785, T, parent=item_names.SON_OF_KORHAL),
-    item_names.SON_OF_KORHAL_TOSS_SPIDER_MINE:        ItemData(1786, T, parent=item_names.SON_OF_KORHAL),
+    item_names.SON_OF_KORHAL_THE_GOOD_STUFF:          ItemData(1785, T, parent=item_names.SON_OF_KORHAL),
+    item_names.SON_OF_KORHAL_REGAL_WEAPONRY:          ItemData(1786, T, parent=item_names.SON_OF_KORHAL),
     item_names.FIELD_RESPONSE_THETA_ROYAL_ACADEMY_DEGREE: ItemData(1787, T, parent=item_names.FIELD_RESPONSE_THETA),
     item_names.FIELD_RESPONSE_THETA_HOSPICE_CARE:     ItemData(1788, T, parent=item_names.FIELD_RESPONSE_THETA),
     item_names.FIELD_RESPONSE_THETA_PHYSICAL_THERAPY: ItemData(1789, T, parent=item_names.FIELD_RESPONSE_THETA),
@@ -454,6 +454,10 @@ item_table = {
     item_names.FIELD_RESPONSE_THETA_PROMOTION_GRANTED: ItemData(1971, T, parent=item_names.FIELD_RESPONSE_THETA),
     item_names.MARINE_U_238_SHELLS:                 ItemData(1972, T, parent=item_names.MARINE),
     item_names.SIEGE_TANK_SERVO_COOLANT:            ItemData(1973, T, parent=item_names.SIEGE_TANK),
+    item_names.ROYAL_GUARD_PRINCIPAL_PROLETARIAT:   ItemData(1993, T, parent=parent_names.ROYAL_GUARD_UNITS),
+    item_names.ROYAL_GUARD_MASS_COLONIZATION:       ItemData(1994, T, parent=parent_names.ROYAL_GUARD_UNITS),
+    item_names.ROYAL_INDOCTRINATOR:                 ItemData(1995, T, parent=parent_names.ROYAL_GUARD_UNITS),
+    item_names.ROYAL_MEDBOT_FIRST_CLASS_HEALTHCARE: ItemData(1996, T, parent=parent_names.ROYAL_GUARD_UNITS),
 
     # Zerg unit
     item_names.ZERGLING:                ItemData(2000, Z, apclass=PROG),

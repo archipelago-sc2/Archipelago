@@ -607,7 +607,7 @@ item_name_groups[ItemGroupNames.WOL_BUILDINGS] = wol_buildings = [
     item_names.PERDITION_TURRET, item_names.PLANETARY_FORTRESS,
     item_names.HIVE_MIND_EMULATOR, item_names.PSI_DISRUPTER,
 ]
-item_name_groups[ItemGroupNames.TERRAN_ROYAL_GUARD_UNITS] = [
+item_name_groups[ItemGroupNames.TERRAN_ROYAL_GUARD_UNITS] = terran_royal_guard_units = [
     # Elite Barracks
     item_names.SON_OF_KORHAL, item_names.FIELD_RESPONSE_THETA,
     item_names.AEGIS_GUARD, item_names.EMPERORS_SHADOW,
