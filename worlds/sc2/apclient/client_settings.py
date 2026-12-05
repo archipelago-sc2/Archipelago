@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, fields
 from logging import Logger
 
 from . import ini_helper
-from . import setting_types
+from . import setting_types as st
 
 
 SETTINGS_FILE_NAME = 'sc2settings.ini'
@@ -45,21 +45,26 @@ class ClientSettings:
     window_width: int = 1080
     window_height: int = 720
     scouting_show_traps: bool = False
-    terran_button_colour: setting_types.TColour = setting_types.PRESET_COLOURS["default terran"]
-    zerg_button_colour: setting_types.TColour = setting_types.PRESET_COLOURS["default zerg"]
-    protoss_button_colour: setting_types.TColour = setting_types.PRESET_COLOURS["default protoss"]
+    terran_button_colour: st.FColour = st.icolour_to_fcolour(st.PRESET_COLOURS["default terran"])
+    zerg_button_colour: st.FColour = st.icolour_to_fcolour(st.PRESET_COLOURS["default zerg"])
+    protoss_button_colour: st.FColour = st.icolour_to_fcolour(st.PRESET_COLOURS["default protoss"])
+    mission_cleared_text_colour: st.IColour = st.PRESET_COLOURS["white"]
+    mission_available_text_colour: st.IColour = st.IColour(0x8c, 0xb5, 0xff)
+    mission_locked_text_colour: st.IColour = st.PRESET_COLOURS["dark white"]
+    mission_final_text_colour: st.IColour = st.IColour(0xff, 0xbc, 0x95)
+    mission_final_locked_text_colour: st.IColour = st.IColour(0xc0, 0x86, 0x55)
 
 
 @dataclass(slots=True)
 class GameSettings:
-    game_difficulty: setting_types.TDifficulty = field(
+    game_difficulty: st.TDifficulty = field(
         default="default",
         metadata={"doc":
             "Overrides the client's difficulty for all slots, unless it's set to 'default'.\n"
             "Possible values: 'casual', 'normal', 'hard', 'brutal', 'default'"
         }
     )
-    game_speed: setting_types.TGameSpeed = field(default="default",
+    game_speed: st.TGameSpeed = field(default="default",
         metadata={"doc":
             "Overrides the client's speed for all slots, unless it's set to 'default'.\n"
             "Possible values: 'slower', 'slow', 'normal', 'fast', 'faster', 'default'"
@@ -131,10 +136,19 @@ def load_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
                 elif value_field.type == str:
                     expected = "quoted text"
                     setattr(heading_values, value_field.name, str(value_setting.value))
-                elif value_field.type == setting_types.TColour:
+                elif value_field.type == st.IColour:
                     expected = "a colour"
-                    assert isinstance(value_field.default, setting_types.TColour)
-                    error, value = setting_types.parse_colour(value_setting.value, value_field.default)
+                    assert isinstance(value_field.default, st.IColour)
+                    error, value = st.parse_colour(value_setting.value, value_field.default)
+                    if error:
+                        logger.warning(error)
+                        raise ValueError()
+                    else:
+                        setattr(heading_values, value_field.name, value)
+                elif value_field.type == st.FColour:
+                    expected = "a colour"
+                    assert isinstance(value_field.default, st.FColour)
+                    error, value = st.parse_float_colour(value_setting.value, value_field.default)
                     if error:
                         logger.warning(error)
                         raise ValueError()
@@ -188,13 +202,11 @@ def write_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
                     file_value.pre_comments = str(value_field.metadata["doc"]).split("\n")
                 heading_file_value.fields[value_field.name] = file_value
             current_value = getattr(heading_values, value_field.name)
-            if isinstance(current_value, setting_types.TColour):
-                current_value = setting_types.print_colour(current_value)
+            if isinstance(current_value, st.IColour):
+                current_value = st.print_colour(current_value, prefix="#")
+            elif isinstance(current_value, st.FColour):
+                current_value = st.print_colour(st.fcolour_to_icolour(current_value), prefix="#")
             elif not isinstance(current_value, (int, bool, float, str)):
                 raise NotImplementedError(f"Writer for type {type(current_value)} is not implemented")
             file_value.value = current_value
     ini_helper.ini_write_contents_to_file(settings_path, file_settings, trailing_comments)
-
-
-    # Update with live settings
-    # Populate missing settings
