@@ -160,8 +160,11 @@ def tokenize(filename: str, content: str, logger: Logger) -> list[Token]:
                 elif next_char == '"':
                     token_content += '"'
                     reader.next()
+                elif next_char == '\\':
+                    token_content += '\\'
+                    reader.next()
                 else:
-                    token_content += '\\' + next_char
+                    token_content += '\\'
                 token_content += reader.eat_predicate(string_char_predicate)
                 next_char = reader.peek()
             if next_char != '"':
@@ -388,6 +391,7 @@ def _print_value(field: FieldInfo) -> str:
     if isinstance(field.value, str):
         escaped_value = (
             field.value
+            .replace('\\', '\\\\')
             .replace('\n', '\\n')
             .replace('\"', '\\\"')
         )

@@ -727,12 +727,17 @@ class StarcraftClientProcessor(ClientCommandProcessor):
     def _cmd_set_path(self, path: str = "") -> bool:
         """Manually set the SC2 install directory (if the automatic detection fails)."""
         if path:
-            self.ctx.settings.paths.sc2_install_path = path
+            if path == "default":
+                self.ctx.settings.paths.sc2_install_path = ""
+            else:
+                self.ctx.settings.paths.sc2_install_path = path
             client_settings.write_settings(self.ctx.settings, sc2_logger)
+            user_paths.reset_cache()
             is_mod_installed_correctly(self.ctx)
             return True
         else:
-            sc2_logger.warning("When using set_path, you must type the path to your SC2 install directory.")
+            sc2_logger.info(f"The current sc2 path is {self.ctx.settings.paths.sc2_install_path}")
+            sc2_logger.warning("When using set_path, you must type the path to your SC2 install directory, or 'default' to reset it.")
         user_paths.reset_cache()
         return False
 
