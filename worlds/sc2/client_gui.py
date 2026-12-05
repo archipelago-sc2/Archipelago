@@ -33,6 +33,12 @@ from . import locations
 from .locations import LocationType
 from .options import LocationInclusion, MissionOrderScouting
 from . import SC2World
+from .apclient import setting_types
+
+
+def convert_button_colour(colour: setting_types.FColour) -> tuple[float, float, float]:
+    baseline_colour = 0.345  # the button graphic is grey, with this value in each color channel
+    return colour.r / baseline_colour, colour.g / baseline_colour, colour.b / baseline_colour
 
 
 class HoverableButton(HoverBehavior, Button):
@@ -153,7 +159,6 @@ class SC2Manager(GameManager):
     refresh_from_launching = True
     pending_redraw = True
     first_mission = ""
-    button_colors: Dict[SC2Race, Tuple[float, float, float]] = {}
     ctx: SC2Context
 
     def __init__(self, ctx: SC2Context) -> None:
@@ -162,22 +167,17 @@ class SC2Manager(GameManager):
         self.minimized = False
 
     def on_start(self) -> None:
-        from . import gui_config
-        warnings, window_width, window_height = gui_config.get_window_defaults()
+        window_width = self.ctx.settings.client.window_width
+        window_height = self.ctx.settings.client.window_height
+        warnings: list[str] = []
         from kivy.core.window import Window
         original_size_x, original_size_y = Window.size
         Window.size = window_width, window_height
         Window.left -= max((window_width - original_size_x) // 2, 0)
         Window.top -= max((window_height - original_size_y) // 2, 0)
         # Add the logging handler manually here instead of using `logging_pairs` to avoid adding 2 unnecessary tabs
-        logging.getLogger("Starcraft2").addHandler(LogtoUI(self.log_panels["All"].on_log))
-        for startup_warning in warnings:
-            logging.getLogger("Starcraft2").warning(f"Startup WARNING: {startup_warning}")
-        for race in (SC2Race.TERRAN, SC2Race.PROTOSS, SC2Race.ZERG):
-            errors, color = gui_config.get_button_color(race.name)
-            self.button_colors[race] = color
-            for error in errors:
-                logging.getLogger("Starcraft2").warning(f"{race.name.title()} button color setting: {error}")
+        sc2_logger = logging.getLogger("Starcraft2")
+        sc2_logger.addHandler(LogtoUI(self.log_panels["All"].on_log))
 
     def clear_tooltip(self) -> None:
         for button in self.mission_buttons:
@@ -320,6 +320,12 @@ class SC2Manager(GameManager):
 
         MISSION_BUTTON_HEIGHT = 50
         MISSION_BUTTON_PADDING = 6
+
+        button_colours = {
+            SC2Race.TERRAN: convert_button_colour(self.ctx.settings.client.terran_button_colour),
+            SC2Race.ZERG: convert_button_colour(self.ctx.settings.client.zerg_button_colour),
+            SC2Race.PROTOSS: convert_button_colour(self.ctx.settings.client.protoss_button_colour),
+        }
         for campaign_idx, campaign in enumerate(self.ctx.custom_mission_order):
             longest_column = max(len(col) for layout in campaign.layouts for col in layout.missions)
             if longest_column == 1:
@@ -375,8 +381,8 @@ class SC2Manager(GameManager):
                         if mission_race == SC2Race.ANY:
                             mission_race = mission_obj.campaign.race
                         race = campaign_race_exceptions.get(mission_obj, mission_race)
-                        if race in self.button_colors:
-                            mission_button.background_color = self.button_colors[race]
+                        if race in button_colours:
+                            mission_button.background_color = button_colours[race]
                         search_parts = [
                             mission_obj.mission_name,
                             race.name,
@@ -430,18 +436,15 @@ class SC2Manager(GameManager):
         available_missions: list[int], available_layouts: dict[int, List[int]], available_campaigns: list[int],
         unfinished_missions: Iterable[int]
     ) -> Tuple[str, str]:
-        COLOR_MISSION_IMPORTANT = "6495ED" # blue
-        COLOR_MISSION_UNIMPORTANT = "A0BEF4" # lighter blue
-        COLOR_MISSION_CLEARED = "FFFFFF" # white
-        COLOR_MISSION_LOCKED = "A9A9A9" # gray
-        COLOR_PARENT_LOCKED = "848484" # darker gray
-        COLOR_MISSION_FINAL = "FFBC95" # orange
-        COLOR_MISSION_FINAL_LOCKED = "D0C0BE" # gray + orange
-        COLOR_FINAL_PARENT_LOCKED = "D0C0BE" # gray + orange
-        COLOR_FINAL_MISSION_REMINDER = "FF5151" # light red
-        COLOR_VICTORY_LOCATION = "FFC156" # gold
-        COLOR_TOOLTIP_DONE = "51FF51" # light green
-        COLOR_TOOLTIP_NOT_DONE = "FF5151" # light red
+        COLOR_MISSION_AVAILABLE = setting_types.hex_colour(ctx.settings.client.mission_available_text_colour)
+        COLOR_MISSION_CLEARED = setting_types.hex_colour(ctx.settings.client.mission_cleared_text_colour)
+        COLOR_MISSION_LOCKED = setting_types.hex_colour(ctx.settings.client.mission_locked_text_colour)
+        COLOR_MISSION_FINAL = setting_types.hex_colour(ctx.settings.client.mission_final_text_colour)
+        COLOR_MISSION_FINAL_LOCKED = setting_types.hex_colour(ctx.settings.client.mission_final_locked_text_colour)
+        COLOR_FINAL_MISSION_REMINDER = "FF5151"  # light red
+        COLOR_VICTORY_LOCATION = "FFC156"  # gold
+        COLOR_TOOLTIP_DONE = "51FF51"  # light green
+        COLOR_TOOLTIP_NOT_DONE = "FF5151"  # light red
 
         text = mission_obj.mission_name
         tooltip: str = ""
@@ -463,10 +466,7 @@ class SC2Manager(GameManager):
 
         # Map has uncollected locations
         if mission_id in unfinished_missions:
-            if self.any_valuable_locations(mission_remaining_locations):
-                text = f"[color={COLOR_MISSION_IMPORTANT}]{text}[/color]"
-            else:
-                text = f"[color={COLOR_MISSION_UNIMPORTANT}]{text}[/color]"
+            text = f"[color={COLOR_MISSION_AVAILABLE}]{text}[/color]"
         elif mission_id in available_missions:
             text = f"[color={COLOR_MISSION_CLEARED}]{text}[/color]"
         # Map requirements not met
@@ -476,12 +476,12 @@ class SC2Manager(GameManager):
             layout_has_rule = layout_rule.amount > 0
             extra_reqs = False
             if campaign_locked:
-                text = f"[color={COLOR_PARENT_LOCKED}]{text}[/color]"
+                text = f"[color={COLOR_MISSION_LOCKED}]{text}[/color]"
                 tooltip += "To unlock this campaign, "
                 shown_rule = campaign_rule
                 extra_reqs = layout_has_rule or mission_has_rule
             elif layout_locked:
-                text = f"[color={COLOR_PARENT_LOCKED}]{text}[/color]"
+                text = f"[color={COLOR_MISSION_LOCKED}]{text}[/color]"
                 tooltip += "To unlock this questline, "
                 shown_rule = layout_rule
                 extra_reqs = mission_has_rule
@@ -515,8 +515,6 @@ class SC2Manager(GameManager):
         if mission_id in self.ctx.final_mission_ids:
             if mission_id in available_missions:
                 text = f"[color={COLOR_MISSION_FINAL}]{mission_obj.mission_name}[/color]"
-            elif campaign_locked or layout_locked:
-                text = f"[color={COLOR_FINAL_PARENT_LOCKED}]{mission_obj.mission_name}[/color]"
             else:
                 text = f"[color={COLOR_MISSION_FINAL_LOCKED}]{mission_obj.mission_name}[/color]"
             if tooltip and not exit_for:
@@ -543,7 +541,7 @@ class SC2Manager(GameManager):
         if remaining_count > 0:
             if tooltip:
                 tooltip += "\n\n"
-            tooltip += f"[b][color={COLOR_MISSION_IMPORTANT}]Uncollected locations[/color][/b]"
+            tooltip += f"[b][color={COLOR_MISSION_AVAILABLE}]Uncollected locations[/color][/b]"
             last_location_type = LocationType.VICTORY
             victory_printed = False
 
@@ -558,7 +556,7 @@ class SC2Manager(GameManager):
                 if location_type in (LocationType.VICTORY, LocationType.VICTORY_CACHE) and victory_printed:
                     continue
                 if location_type != last_location_type:
-                    tooltip += f"\n[color={COLOR_MISSION_IMPORTANT}]{self.get_location_type_title(location_type)}:[/color]"
+                    tooltip += f"\n[color={COLOR_MISSION_AVAILABLE}]{self.get_location_type_title(location_type)}:[/color]"
                     last_location_type = location_type
                 if location_type == LocationType.VICTORY:
                     victory_count = len([loc for loc in mission_remaining_locations if loc[0] in (LocationType.VICTORY, LocationType.VICTORY_CACHE)])
@@ -698,17 +696,6 @@ class SC2Manager(GameManager):
 
         return sorted(result), plando_locations, count
 
-    def any_valuable_locations(self, available_locations: list[tuple[LocationType, str, int]]) -> bool:
-        for location_type, _, location_id in available_locations:
-            if (self.ctx.location_inclusions[location_type] == LocationInclusion.option_enabled
-                and all(
-                    self.ctx.location_inclusions_by_flag[flag] == LocationInclusion.option_enabled
-                    for flag in locations.location_id_to_flags(location_id)
-                )
-            ):
-                return True
-        return False
-
     def get_location_type_title(self, location_type: LocationType) -> str:
         title = location_type.name.title().replace("_", " ")
         if self.ctx.location_inclusions[location_type] == LocationInclusion.option_disabled:
@@ -759,7 +746,7 @@ class SC2Manager(GameManager):
             return " [color=AF99EF](Progression)[/color]"
         if ItemClassification.useful & item_classification_key:
             return " [color=6D8BE8](Useful)[/color]"
-        if SC2World.settings.scouting_show_traps and ItemClassification.trap & item_classification_key:
+        if self.ctx.settings.client.scouting_show_traps and (ItemClassification.trap & item_classification_key):
             return " [color=FA8072](Trap)[/color]"
         return " [color=00EEEE](Filler)[/color]"
 
@@ -776,7 +763,7 @@ class SC2Manager(GameManager):
             categories.append("progression")
         if ItemClassification.useful & classification:
             categories.append("useful")
-        if SC2World.settings.scouting_show_traps and ItemClassification.trap & classification:
+        if self.ctx.settings.client.scouting_show_traps and (ItemClassification.trap & classification):
             categories.append("trap")
         return categories or ["filler"]
 
