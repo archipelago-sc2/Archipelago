@@ -176,6 +176,7 @@ class MissionClient:
             f" {self.ctx.difficulty_damage_modifier}"
             f" {self.ctx.mercenary_highlanders}" # TODO: Possibly rework into unit options
             f" {self.ctx.show_war_council_nerfs}"
+            f" {self.ctx.vanilla_nerf_state}"
             f" {hero_presence}"
         )
         if isinstance(error, Error):
@@ -188,6 +189,7 @@ class MissionClient:
             objectives = " ".join(f"{str(objective)}" for objective in uncollected_objectives)
         return banks.send_core_options(
             self.get_resources(start_items),
+            self.get_bigger_resource_fields(start_items),
             self.get_colors(),
             objectives,
             "1",
@@ -668,6 +670,12 @@ class MissionClient:
             max_supply_amount - DEFAULT_MAX_SUPPLY,
         ))
 
+    def get_bigger_resource_fields(self, current_items: dict[SC2Race, list[int]]) -> str:
+        return ("{} {}".format(
+            current_items[SC2Race.ANY][get_item_flag_word(item_names.MINERAL_FIELD_SIZE)],
+            current_items[SC2Race.ANY][get_item_flag_word(item_names.VESPENE_GEYSER_SIZE)],
+        ))
+
     def get_terran_tech(self, current_items: dict[SC2Race, list[int]]) -> str:
         terran_items = current_items[SC2Race.TERRAN]
         return (" ".join(f'{i:02x}' for i in terran_items))
@@ -721,6 +729,7 @@ class MissionClient:
     def update_core_options(self, current_items: dict[SC2Race, list[int]]) -> None | Error[str]:
         return banks.send_core_options(
             self.get_resources(current_items),
+            self.get_bigger_resource_fields(current_items),
             self.get_colors(),
             slot_name=self.get_slot_name(),
             world_id=self.ctx.world_id,
@@ -1024,6 +1033,13 @@ API3_TO_API4_COMPAT_ITEMS: set[CompatItemHolder] = {
     CompatItemHolder(item_names.DARK_TEMPLAR_ARCHON_MERGE),
     CompatItemHolder(item_names.SPORE_CRAWLER_BIO_BONUS),
 }
+API4_TO_API5_COMPAT_ITEMS = {
+    CompatItemHolder(item_names.MARINE_U_238_SHELLS),
+    CompatItemHolder(item_names.SIEGE_TANK_SERVO_COOLANT),
+    CompatItemHolder(item_names.INFESTOR_CONSUME),
+    CompatItemHolder(item_names.INFESTOR_NEURAL_PARASITE),
+    CompatItemHolder(item_names.COLOSSUS_EXTENDED_THERMAL_LANCE),
+}
 
 
 def compat_item_to_network_items(compat_item: CompatItemHolder) -> list[NetworkItem]:
@@ -1069,6 +1085,9 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
             items.append(create_network_item(item_names.SCOUT_SUPPLY_EFFICIENCY))
         if item_list[item_names.REAVER_RESOURCE_EFFICIENCY].code in received_item_ids:
             items.append(create_network_item(item_names.REAVER_BARGAIN_BIN_PRICES))
+    if ctx.slot_data_version < 5:
+        for compat_item in API4_TO_API5_COMPAT_ITEMS:
+            items.extend(compat_item_to_network_items(compat_item))
 
     # API < 4 Orbital Command Count (Deprecated item)
     orbital_command_count: int = 0
@@ -1147,6 +1166,10 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
                 accumulators[item_data.race][item_id.item_type.flag_word] += ctx.minerals_per_item
             elif name == item_names.STARTING_VESPENE:
                 accumulators[item_data.race][item_id.item_type.flag_word] += ctx.vespene_per_item
+            elif name == item_names.MINERAL_FIELD_SIZE:
+                accumulators[item_data.race][item_id.item_type.flag_word] += ctx.mineral_field_percent_per_item
+            elif name == item_names.VESPENE_GEYSER_SIZE:
+                accumulators[item_data.race][item_id.item_type.flag_word] += ctx.vespene_geyser_percent_per_item
             elif name == item_names.STARTING_SUPPLY:
                 accumulators[item_data.race][item_id.item_type.flag_word] += ctx.starting_supply_per_item
             elif name == item_names.UPGRADE_RESEARCH_COST:

@@ -371,8 +371,8 @@ item_table = {
     item_names.EMPERORS_SHADOW_NEMESIS_ROUNDS:        ItemData(1782, T, parent=item_names.EMPERORS_SHADOW),
     item_names.SON_OF_KORHAL_THE_PRODIGAL_SON:        ItemData(1783, T, parent=item_names.SON_OF_KORHAL),
     item_names.SON_OF_KORHAL_SHIELD_OF_THE_DOMINION:  ItemData(1784, T, parent=item_names.SON_OF_KORHAL),
-    item_names.SON_OF_KORHAL_BUILD_A_BOOM:            ItemData(1785, T, parent=item_names.SON_OF_KORHAL),
-    item_names.SON_OF_KORHAL_TOSS_SPIDER_MINE:        ItemData(1786, T, parent=item_names.SON_OF_KORHAL),
+    item_names.SON_OF_KORHAL_THE_GOOD_STUFF:          ItemData(1785, T, parent=item_names.SON_OF_KORHAL),
+    item_names.SON_OF_KORHAL_REGAL_WEAPONRY:          ItemData(1786, T, parent=item_names.SON_OF_KORHAL),
     item_names.FIELD_RESPONSE_THETA_ROYAL_ACADEMY_DEGREE: ItemData(1787, T, parent=item_names.FIELD_RESPONSE_THETA),
     item_names.FIELD_RESPONSE_THETA_HOSPICE_CARE:     ItemData(1788, T, parent=item_names.FIELD_RESPONSE_THETA),
     item_names.FIELD_RESPONSE_THETA_PHYSICAL_THERAPY: ItemData(1789, T, parent=item_names.FIELD_RESPONSE_THETA),
@@ -398,6 +398,8 @@ item_table = {
     item_names.UPGRADE_RESEARCH_SPEED:       ItemData(1807, ANY, quantity=0, apclass=FILLER),
     item_names.UPGRADE_RESEARCH_COST:        ItemData(1808, ANY, quantity=0, apclass=FILLER),
     item_names.REDUCED_MAX_SUPPLY:           ItemData(1850, ANY, quantity=0, apclass=TRAP),
+    item_names.MINERAL_FIELD_SIZE:           ItemData(1809, ANY, quantity=0, apclass=FILLER),
+    item_names.VESPENE_GEYSER_SIZE:          ItemData(1810, ANY, quantity=0, apclass=FILLER),
 
 
     # Mutators
@@ -450,6 +452,8 @@ item_table = {
     item_names.SON_OF_KORHAL_PROMOTION_GRANTED:     ItemData(1969, T, parent=item_names.SON_OF_KORHAL),
     item_names.AEGIS_GUARD_PROMOTION_GRANTED:       ItemData(1970, T, parent=item_names.AEGIS_GUARD),
     item_names.FIELD_RESPONSE_THETA_PROMOTION_GRANTED: ItemData(1971, T, parent=item_names.FIELD_RESPONSE_THETA),
+    item_names.MARINE_U_238_SHELLS:                 ItemData(1972, T, parent=item_names.MARINE),
+    item_names.SIEGE_TANK_SERVO_COOLANT:            ItemData(1973, T, parent=item_names.SIEGE_TANK),
     item_names.SKY_FURY_PROMOTION_GRANTED:                       ItemData(1974, T, parent=item_names.SKY_FURY),
     item_names.SKY_FURY_GIANTSLAYER_ROUNDS:                      ItemData(1975, T, parent=item_names.SKY_FURY),
     item_names.SKY_FURY_AESIR_TURBINES:                          ItemData(1976, T, parent=item_names.SKY_FURY),
@@ -469,6 +473,10 @@ item_table = {
     item_names.PRIDE_OF_AUGUSTGRAD_TACTICAL_JUMP:                ItemData(1990, T, parent=item_names.PRIDE_OF_AUGUSTGRAD),
     item_names.PRIDE_OF_AUGUSTGRAD_PLASMA_RECYCLING:             ItemData(1991, T, parent=item_names.PRIDE_OF_AUGUSTGRAD),
     item_names.PRIDE_OF_AUGUSTGRAD_TACTICAL_MISSILE_ARRAY:       ItemData(1992, T, parent=item_names.PRIDE_OF_AUGUSTGRAD),
+    item_names.ROYAL_GUARD_PRINCIPAL_PROLETARIAT:   ItemData(1993, T, parent=parent_names.ROYAL_GUARD_UNITS),
+    item_names.ROYAL_GUARD_MASS_COLONIZATION:       ItemData(1994, T, parent=parent_names.ROYAL_GUARD_UNITS),
+    item_names.ROYAL_INDOCTRINATOR:                 ItemData(1995, T, parent=parent_names.ROYAL_GUARD_UNITS),
+    item_names.ROYAL_MEDBOT_FIRST_CLASS_HEALTHCARE: ItemData(1996, T, parent=parent_names.ROYAL_GUARD_UNITS),
 
     # Zerg unit
     item_names.ZERGLING:                ItemData(2000, Z, apclass=PROG),
@@ -722,6 +730,8 @@ item_table = {
     item_names.RAVAGER_BURROWED_BOMBARDMENT:      ItemData(2460, Z, apclass=PROG, parent=item_names.RAVAGER),
     item_names.RAVAGER_BONE_PLATING:              ItemData(2461, Z, parent=item_names.RAVAGER),
     item_names.RAVAGER_WRITHING_ABOMINATION:      ItemData(2462, Z, parent=item_names.RAVAGER),
+    item_names.INFESTOR_CONSUME:                  ItemData(2463, Z, parent=item_names.INFESTOR),
+    item_names.INFESTOR_NEURAL_PARASITE:          ItemData(2464, Z, parent=item_names.INFESTOR),
 
     # Kerrigan levels
     item_names.KERRIGAN_LEVELS_10: ItemData(2500, ANY, quantity=0, apclass=PROG),
@@ -1028,6 +1038,7 @@ item_table = {
     item_names.PSI_SPIRE_ELECTROMAGNETIC_DISRUPTION:   ItemData(3472, P, parent=item_names.PSI_SPIRE),
     item_names.LAUNCH_BAY_GRAVITON_CATAPULT:           ItemData(3473, P, parent=item_names.LAUNCH_BAY),
     item_names.LAUNCH_BAY_FOCUSED_LENS:                ItemData(3474, P, parent=item_names.LAUNCH_BAY),
+    item_names.COLOSSUS_EXTENDED_THERMAL_LANCE:        ItemData(3475, P, parent=item_names.COLOSSUS),
 
     # Protoss war council
     item_names.ZEALOT_WHIRLWIND:                     ItemData(3500, P, apclass=PROG, parent=item_names.ZEALOT),

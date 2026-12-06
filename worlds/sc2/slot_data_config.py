@@ -21,6 +21,7 @@ class Sc2SlotDataDict(TypedDict, total=False):
     game_speed: int
     mission_order: int
     war_council_nerfs: int
+    vanilla_nerf_state: int  # not present => 1
     mercenary_highlanders: int
     generic_upgrade_missions: int
     max_upgrade_level: int
@@ -58,6 +59,8 @@ class Sc2SlotDataDict(TypedDict, total=False):
     # Filler
     minerals_per_item: int
     vespene_per_item: int
+    mineral_field_percent_per_item: int
+    vespene_geyser_percent_per_item: int
     starting_supply_per_item: int
     maximum_supply_per_item: int
     maximum_supply_reduction_per_item: int
@@ -169,6 +172,8 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
 
     slot_data["minerals_per_item"] = int(world.options.minerals_per_item)
     slot_data["vespene_per_item"] = int(world.options.vespene_per_item)
+    slot_data["mineral_field_percent_per_item"] = int(world.options.mineral_field_percent_per_item)
+    slot_data["vespene_geyser_percent_per_item"] = int(world.options.vespene_geyser_percent_per_item)
     slot_data["starting_supply_per_item"] = int(world.options.starting_supply_per_item)
     slot_data["maximum_supply_per_item"] = int(world.options.maximum_supply_per_item)
     slot_data["maximum_supply_reduction_per_item"] = int(world.options.maximum_supply_reduction_per_item)
@@ -181,6 +186,9 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
     slot_data["mutation_rate_endpoint"] = int(world.options.mutation_rate_endpoint)
     slot_data["mutation_rate_order"] = world.mutation_rate_order
     slot_data["detector_items"] = int(world.options.detector_items)
+
+    if world.options.general_unit_nerfs != options.GeneralUnitNerfs.option_vanilla:
+        slot_data["vanilla_nerf_state"] = 0
 
     if world.options.enable_void_trade != options.EnableVoidTrade.option_false:
         slot_data["enable_void_trade"] = int(world.options.enable_void_trade)
