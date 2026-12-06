@@ -550,7 +550,7 @@ item_descriptions = {
     item_names.NIGHT_WOLF_ELUSIVE_ROTORS: "Night Wolves take reduced damage while moving.",
     item_names.NIGHT_WOLF_PROMOTION_GRANTED: "Allows Night Wolves to obtain Rank 3 for additional stats and bonuses. Must be turned on per unit.",
     item_names.SKY_FURY_PROMOTION_GRANTED: "Allows Sky Furies to obtain Rank 3 for additional stats and bonuses. Must be turned on per unit.",
-    item_names.SKY_FURY_GIANTSLAYER_ROUNDS: "Sky Furies deal an additional 12 damage to Massive targets starting at Rank 1.",
+    item_names.SKY_FURY_GIANTSLAYER_ROUNDS: "Sky Furies deal an additional 12 damage to Massive targets at Rank 1.",
     item_names.SKY_FURY_AESIR_TURBINES: "Increases Sky Fury movement speed in Fighter Mode.",
     item_names.SKY_FURY_SMART_SERVOS: "Sky Furies transform between Fighter Mode and Assault Mode 3 times as fast.",
     item_names.SKY_FURY_TACTICAL_SUPERIORITY: "Reduces Tactical Realignment's cooldown to 8 seconds and increases its duration from 5 to 8 seconds.",
