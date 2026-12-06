@@ -448,8 +448,6 @@ class MissionClient:
         mission_id_list.extend(sorted(list(unfinished_missions), key=sort_key_depth, reverse=True))
         if self.mission_id in mission_id_list:
             mission_id_list.remove(self.mission_id)
-        # TODO (Snarky): Consider if missions with no locations left should be added
-        # mission_id_list.extend(sorted(available_missions, key=sort_key_depth, reverse=True))
         if self.mission_id in mission_id_list:
             mission_id_list.remove(self.mission_id)
         mission_id_list = mission_id_list[:10]
@@ -457,7 +455,6 @@ class MissionClient:
         self.next_missions[0] = lookup_id_to_mission[self.mission_id]
         for index, mission in enumerate(mission_list):
             self.next_missions[index + 1] = mission
-        logger.info(f"unfinished missions: {self.next_missions_unfinished_count}")
 
     async def client_loop(self) -> None:
         while self.running:
