@@ -462,7 +462,7 @@ item_table = {
     item_names.WINGED_NIGHTMARE_ADVANCED_LASER_TECHNOLOGY:       ItemData(1983, T, parent=item_names.WINGED_NIGHTMARE),
     item_names.CRIMSON_SERAPH_PROMOTION_GRANTED:                 ItemData(1984, T, parent=item_names.CRIMSON_SERAPH),
     item_names.CRIMSON_SERAPH_SMART_SERVOS:                      ItemData(1985, T, parent=item_names.CRIMSON_SERAPH),
-    item_names.CRIMSON_SERAPH_SIEGE_PROTOCOL:                    ItemData(1986, T, apclass=PROG, parent=item_names.CRIMSON_SERAPH),
+    item_names.CRIMSON_SERAPH_RAID_ARTILLERY:                    ItemData(1986, T, apclass=PROG, parent=item_names.CRIMSON_SERAPH),
     item_names.CRIMSON_SERAPH_RICOCHET_AMMUNITION:               ItemData(1987, T, parent=item_names.CRIMSON_SERAPH),
     item_names.CRIMSON_SERAPH_THERMITE_MISSILES:                 ItemData(1988, T, parent=item_names.CRIMSON_SERAPH),
     item_names.PRIDE_OF_AUGUSTGRAD_PROMOTION_GRANTED:            ItemData(1989, T, parent=item_names.PRIDE_OF_AUGUSTGRAD),

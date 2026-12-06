@@ -338,7 +338,7 @@ _terran_core_units = {
     item_names.LIBERATOR: LogicRating.ADVANCED_EXTRA,           # Technical, no building attack baseline
     item_names.VALKYRIE: LogicRating.ADVANCED_EXTRA,            # Air-to-air
     item_names.EMPERORS_SHADOW: LogicRating.ADVANCED_EXTRA,     # Caster, expensive
-    item_names.CRIMSON_SERAPH: LogicRating.ADVANCED_EXTRA,     # Technical, expensive
+    item_names.CRIMSON_SERAPH: LogicRating.ADVANCED_EXTRA,      # Technical, expensive
     item_names.BLACKHAMMER: LogicRating.ADVANCED_EXTRA,         # Primarily anti-air, expensive
 
     item_names.HERCULES: LogicRating.NONE,

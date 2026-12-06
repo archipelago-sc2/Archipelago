@@ -404,7 +404,7 @@ item_id_table = {
     item_names.WINGED_NIGHTMARE_ADVANCED_LASER_TECHNOLOGY:          ItemModInfo(TerranItemType.Item, 317),
     item_names.CRIMSON_SERAPH_PROMOTION_GRANTED:                    ItemModInfo(TerranItemType.Item, 318),
     item_names.CRIMSON_SERAPH_SMART_SERVOS:                         ItemModInfo(TerranItemType.Item, 319),
-    item_names.CRIMSON_SERAPH_SIEGE_PROTOCOL:                       ItemModInfo(TerranItemType.Item, 320),
+    item_names.CRIMSON_SERAPH_RAID_ARTILLERY:                       ItemModInfo(TerranItemType.Item, 320),
     item_names.CRIMSON_SERAPH_RICOCHET_AMMUNITION:                  ItemModInfo(TerranItemType.Item, 321),
     item_names.CRIMSON_SERAPH_THERMITE_MISSILES:                    ItemModInfo(TerranItemType.Item, 322),
     item_names.PRIDE_OF_AUGUSTGRAD_PROMOTION_GRANTED:               ItemModInfo(TerranItemType.Item, 323),

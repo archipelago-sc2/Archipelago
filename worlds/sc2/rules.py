@@ -3146,7 +3146,7 @@ class SC2Logic:
             or state.has_all((item_names.VALKYRIE, item_names.VALKYRIE_FLECHETTE_MISSILES), self.player)
             or state.has_all((item_names.RAVEN, item_names.RAVEN_HUNTER_SEEKER_WEAPON), self.player)
             or state.has_all((item_names.LIBERATOR, item_names.LIBERATOR_RAID_ARTILLERY), self.player)
-            or state.has_all((item_names.CRIMSON_SERAPH, item_names.CRIMSON_SERAPH_SIEGE_PROTOCOL), self.player)
+            or state.has_all((item_names.CRIMSON_SERAPH, item_names.CRIMSON_SERAPH_RAID_ARTILLERY), self.player)
             or state.has_all((item_names.REAPER, item_names.REAPER_JET_PACK_OVERDRIVE), self.player)
             or state.has_all((item_names.WARHOUND, item_names.WARHOUND_JUMP_JETS), self.player)
             or (
@@ -3916,7 +3916,7 @@ class SC2Logic:
         return (
             state.has_any(item_groups.terran_chaos_starter_units, self.player)
             or state.has_all((item_names.LIBERATOR, item_names.LIBERATOR_RAID_ARTILLERY), self.player)
-            or state.has_all((item_names.CRIMSON_SERAPH, item_names.CRIMSON_SERAPH_SIEGE_PROTOCOL), self.player)
+            or state.has_all((item_names.CRIMSON_SERAPH, item_names.CRIMSON_SERAPH_RAID_ARTILLERY), self.player)
             or state.has_all((item_names.VALKYRIE, item_names.VALKYRIE_FLECHETTE_MISSILES), self.player)
             or state.has_all((item_names.WIDOW_MINE, item_names.WIDOW_MINE_DEMOLITION_PAYLOAD), self.player)
             or (
