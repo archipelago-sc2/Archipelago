@@ -27,6 +27,7 @@ BANK_CORE_OPTIONS_KEY_SLOT_NAME = "SlotName"
 BANK_CORE_OPTIONS_KEY_WORLD_ID = "WorldID"
 BANK_CORE_OPTIONS_KEY_SAVE_WARNING = "SaveWarning"
 BANK_CORE_OPTIONS_KEY_NEXT_MAP = "NextMap"
+BANK_CORE_OPTIONS_KEY_NEXT_MAP_UNFINISHED_COUNT = "NextMapUnfinishedCount";
 BANK_CORE_OPTIONS_KEY_NEXT_MAP_NAME = "NextMapName" # Appends map index 'NextMapName0' 'NextMapName1' ...
 BANK_CORE_OPTIONS_KEY_NEXT_MAP_PATH = "NextMapPath" # Appends map index
 BANK_CORE_OPTIONS_KEY_LOCATION_NAME = "LocationName" # Appends location index
@@ -302,6 +303,7 @@ def send_core_options(
     save_warning: str | None = None,
     next_map: str | None = None,
     next_maps: dict[int, SC2Mission] | None = None,
+    unfinished_map_count: str | None = None,
 ) -> None | Error[str]:
     bank = SC2Bank(BANK_CORE_OPTIONS_FILE_NAME)
     if location_names:
@@ -378,6 +380,12 @@ def send_core_options(
                 f"{BANK_CORE_OPTIONS_KEY_NEXT_MAP_PATH}{index}",
                 path
             )
+    if unfinished_map_count:
+        bank.add_entry(
+            BANK_CORE_OPTIONS_SECTION_CORE_OPTIONS,
+            BANK_CORE_OPTIONS_KEY_NEXT_MAP_UNFINISHED_COUNT,
+            unfinished_map_count
+        )
     return bank.write_file()
 
 
