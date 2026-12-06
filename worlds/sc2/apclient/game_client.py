@@ -123,8 +123,7 @@ class MissionClient:
     def do_setup(self) -> bool:
         """Queue a complete setup, retaining a retry request if any bank write fails."""
         self.setup_pending = True
-        self.finished = False
-        self.mission_completed = False
+        self.reset_mission_state()
         try:
             error = self.write_setup_banks()
             if isinstance(error, Error):
@@ -217,6 +216,7 @@ class MissionClient:
 
     def reset_mission_state(self) -> None:
         self.mission_completed = self.ctx.is_mission_completed(self.mission_id)
+        self.finished = False
         self.bonuses = [
             locations.get_location_id(self.mission_id, bonus_id + 1) in self.ctx.checked_locations
             for bonus_id in range(MAX_BONUS)
