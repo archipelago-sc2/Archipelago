@@ -1368,6 +1368,16 @@ class SC2Context(CommonContext):
         self.finished_game = False
         await super(SC2Context, self).disconnect(allow_autoreconnect=allow_autoreconnect)
 
+    def send_starter_cache(self, mission_id: int) -> None:
+        starter_cache_locations: list[int] = []
+        for objective_id in self.mission_id_to_location_ids[mission_id]:
+            location_id = get_location_id(mission_id, objective_id)
+            location_type = location_id_to_type(location_id)
+            if location_type == LocationType.STARTER_CACHE:
+                starter_cache_locations.append(location_id)
+        if starter_cache_locations:
+            async_start(self.send_msgs([{"cmd": "LocationChecks", "locations": starter_cache_locations}]))
+
     def play_mission(self, mission_id: int) -> bool:
         if self.missions_unlocked or is_mission_available(self, mission_id):
             if (
@@ -1385,14 +1395,7 @@ class SC2Context(CommonContext):
                 self.mission_client = mission_client
             elif self.mission_client.check_mission_finished():
                 self.mission_client.launch_mission_from_client(mission_id)
-            starter_cache_locations: list[int] = []
-            for objective_id in self.mission_id_to_location_ids[mission_id]:
-                location_id = get_location_id(mission_id, objective_id)
-                location_type = location_id_to_type(location_id)
-                if location_type == LocationType.STARTER_CACHE:
-                    starter_cache_locations.append(location_id)
-            if starter_cache_locations:
-                async_start(self.send_msgs([{"cmd": "LocationChecks", "locations": starter_cache_locations}]))
+            self.send_starter_cache(mission_id)
             return True
         else:
             sc2_logger.info(f"{lookup_id_to_mission[mission_id].mission_name} is not currently unlocked.")

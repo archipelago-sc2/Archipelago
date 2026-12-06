@@ -424,6 +424,7 @@ class MissionClient:
             logger.warning("no next mission set")
             return
         self.mission_id = mission.id
+        self.ctx.send_starter_cache(mission.id)
         self.update_number = -1
         error = banks.file_cleanup(self.ctx)
         if isinstance(error, Error):
