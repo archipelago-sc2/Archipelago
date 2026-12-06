@@ -44,6 +44,7 @@ class MissionClient:
         'ctx',
         'mission_id',
         'next_missions',
+        'next_missions_unfinished_count',
         'switcher_process',
         'sc2_pid',
         'next_process_check',
@@ -72,6 +73,7 @@ class MissionClient:
         self.ctx = ctx
         self.mission_id = mission_id
         self.next_missions: dict[int, SC2Mission] = {0 : lookup_id_to_mission[self.mission_id]}
+        self.next_missions_unfinished_count = 0;
         self.switcher_process = process
         self.sc2_pid: int | None = None
         self.next_process_check = 0.0
@@ -429,8 +431,6 @@ class MissionClient:
         self.setup_pending = True
         self.do_setup()
 
-
-
     def set_next_missions(self):
         """
         Sends information for up to 10 available missions to the SC2 mission,
@@ -446,7 +446,12 @@ class MissionClient:
         def sort_key_depth(mission_id: int):
             return self.ctx.mission_id_to_depth[mission_id]
         mission_id_list = sorted(list(uncompleted_missions), key=sort_key_depth, reverse=True)
+        if self.mission_id in mission_id_list:
+            mission_id_list.remove(self.mission_id)
+        self.next_missions_unfinished_count = min(len(mission_id_list), 10)
         mission_id_list.extend(sorted(list(unfinished_missions), key=sort_key_depth, reverse=True))
+        if self.mission_id in mission_id_list:
+            mission_id_list.remove(self.mission_id)
         # TODO (Snarky): Consider if missions with no locations left should be added
         # mission_id_list.extend(sorted(available_missions, key=sort_key_depth, reverse=True))
         if self.mission_id in mission_id_list:
@@ -456,6 +461,7 @@ class MissionClient:
         self.next_missions[0] = lookup_id_to_mission[self.mission_id]
         for index, mission in enumerate(mission_list):
             self.next_missions[index + 1] = mission
+        logger.info(f"unfinished missions: {self.next_missions_unfinished_count}")
 
     async def client_loop(self) -> None:
         while self.running:
@@ -543,7 +549,8 @@ class MissionClient:
             self.set_next_missions()
             banks.send_core_options(
                 self.ctx,
-                next_maps = self.next_missions
+                next_maps = self.next_missions,
+                unfinished_map_count = str(self.next_missions_unfinished_count)
             )
         elif update_option == banks.UpdateOption.RESTART:
             logger.info(f"Restarting {lookup_id_to_mission[self.mission_id].mission_name}.")
