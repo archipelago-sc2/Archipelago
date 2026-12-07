@@ -404,6 +404,7 @@ class StarcraftClientProcessor(ClientCommandProcessor):
     def _cmd_load_settings(self, args: str = "") -> None:
         """Reloads settings from Documents/Archipelago/sc2settings.ini"""
         client_settings.load_settings(self.ctx.settings, sc2_logger)
+        user_paths.reset_cache()
         sc2_logger.info(f"Loaded settings from {client_settings.SETTINGS_FILE_PATH}")
 
     @mark_raw
