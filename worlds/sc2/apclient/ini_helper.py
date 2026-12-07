@@ -428,5 +428,5 @@ def ini_write_contents(content: dict[str, HeadingInfo], trailing_comments: Itera
 def ini_write_contents_to_file(filename: str, content: dict[str, HeadingInfo], trailing_comments: list[str]) -> None:
     text_content = ini_write_contents(content, trailing_comments)
     os.makedirs(os.path.dirname(filename), exist_ok=True)
-    with open(filename, 'w') as fp:
+    with open(filename, 'w', encoding='utf-8') as fp:
         fp.write(text_content)
