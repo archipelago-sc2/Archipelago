@@ -460,6 +460,9 @@ class MissionClient:
         self.next_missions[0] = lookup_id_to_mission[self.mission_id]
         for index, mission in enumerate(mission_list):
             self.next_missions[index + 1] = mission
+        if len(self.next_missions) == 1:
+            # no missions with locations left
+            self.next_missions_unfinished_count = -1
 
     async def client_loop(self) -> None:
         while self.running:
