@@ -100,7 +100,7 @@ Will overwrite existing files
 * `/disable_mission_check` Disables the check to see if a mission is available to play. 
 Meant for co-op runs where one player can play the next mission in a chain the other player is doing.
 * `/set_path [path]` Manually set the SC2 install directory (if the automatic detection fails)
-* `/windowed_mode [true|false]` to toggle whether the game will start in windowed mode.
+* `/windowed_mode [windowed | borderless | fullscreen]` to toggle whether the game will start in windowed mode.
 
 Note that the behavior of the command `/received` was modified in the StarCraft 2 client.
 
