@@ -104,9 +104,7 @@ class UpdateOption(Enum):
     NONE = auto()
     UPDATE = auto()
     QUIT = auto()
-    # for future handling of the "restart mission" button as well as save/loading
     RESTART = auto()
-    LOAD = auto()
     FINISHED = auto()
     NEXT = auto()
 
