@@ -405,6 +405,8 @@ class StarcraftClientProcessor(ClientCommandProcessor):
         """Reloads settings from Documents/Archipelago/sc2settings.ini"""
         client_settings.load_settings(self.ctx.settings, sc2_logger)
         user_paths.reset_cache()
+        if self.ctx.ui:
+            self.ctx.ui.pending_redraw = True
         sc2_logger.info(f"Loaded settings from {client_settings.SETTINGS_FILE_PATH}")
 
     @mark_raw
@@ -1239,28 +1241,7 @@ class SC2Context(CommonContext):
             self.build_location_to_mission_mapping()
 
             # Looks for the required maps and mods for SC2.
-            maps_present = is_mod_installed_correctly(self)
-            if os.path.exists(get_metadata_file(self)):
-                with open(get_metadata_file(self), "r") as f:
-                    current_ver = f.read()
-                    sc2_logger.debug(f"Current version: {current_ver}")
-                if is_mod_update_available(DATA_REPO_OWNER, DATA_REPO_NAME, DATA_API_VERSION, current_ver):
-                    (
-                        ColouredMessage().coloured("NOTICE: Update for required files found. ", colour="red")
-                        ("Run ").coloured("/download_data", colour="slateblue")
-                        (" to install.")
-                    ).send(self)
-                    self.data_out_of_date = True
-            elif maps_present:
-                (
-                    ColouredMessage()
-                    .coloured("NOTICE: Your map files may be outdated (version number not found). ", colour="red")
-                    ("Run ").coloured("/download_data", colour="slateblue")
-                    (" to install.")
-                ).send(self)
-                self.data_out_of_date = True
-
-            ColouredMessage("[b]Check the Launcher tab to start playing.[/b]", keep_markup=True).send(self)
+            pool.submit(check_mod_install, self)
 
         elif cmd == "SetReply":
             # Currently can only be Void Trade reply
@@ -1800,6 +1781,30 @@ def compute_received_items(ctx: SC2Context) -> collections.Counter[int]:
     for network_item in ctx.items_received:
         received_items[network_item.item] += 1
     return received_items
+
+
+def check_mod_install(ctx: SC2Context) -> None:
+    maps_present = is_mod_installed_correctly(ctx)
+    if os.path.exists(get_metadata_file(ctx)):
+        with open(get_metadata_file(ctx), "r") as f:
+            current_ver = f.read()
+            sc2_logger.debug(f"Current version: {current_ver}")
+        if is_mod_update_available(DATA_REPO_OWNER, DATA_REPO_NAME, DATA_API_VERSION, current_ver):
+            (
+                ColouredMessage().coloured("NOTICE: Update for required files found. ", colour="red")
+                ("Run ").coloured("/download_data", colour="slateblue")
+                (" to install.")
+            ).send(ctx)
+            ctx.data_out_of_date = True
+    elif maps_present:
+        (
+            ColouredMessage()
+            .coloured("NOTICE: Your map files may be outdated (version number not found). ", colour="red")
+            ("Run ").coloured("/download_data", colour="slateblue")
+            (" to install.")
+        ).send(ctx)
+        ctx.data_out_of_date = True
+    ColouredMessage("[b]Check the Launcher tab to start playing.[/b]", keep_markup=True).send(ctx)
 
 
 def is_mod_installed_correctly(ctx: 'SC2Context') -> bool:
