@@ -550,7 +550,6 @@ lookup_update_string_to_option = {
     BANK_UPDATE_VALUE_UPDATE: UpdateOption.UPDATE,
     BANK_UPDATE_VALUE_QUIT: UpdateOption.QUIT,
     BANK_UPDATE_VALUE_RESTART: UpdateOption.RESTART,
-    BANK_UPDATE_VALUE_LOAD: UpdateOption.LOAD,
     BANK_UPDATE_VALUE_NEXT: UpdateOption.NEXT,
     BANK_UPDATE_VALUE_FINISHED: UpdateOption.FINISHED,
     BANK_UPDATE_VALUE_NONE: UpdateOption.NONE,
