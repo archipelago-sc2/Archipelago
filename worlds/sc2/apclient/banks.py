@@ -481,7 +481,7 @@ def update_prompt(ctx: 'SC2Context') -> tuple [UpdateOption, int] | Error[str]:
         BANK_UPDATE_KEY_UPDATE
     )
     if result:
-        error = bank.remove_entry_from_file(BANK_UPDATE_KEY_UPDATE)
+        error = bank.remove_entry_from_file(ctx, BANK_UPDATE_KEY_UPDATE)
         if isinstance(error, Error):
             return error
     if BANK_CORE_OPTIONS_KEY_NEXT_MAP in result:
