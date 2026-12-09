@@ -412,6 +412,8 @@ class SC2Manager(GameManager):
 
                         mission_button = self.button_arena.allocate(category_panel)
                         mission_button.text = text
+                        mission_button.size_hint_y = None
+                        mission_button.height = MISSION_BUTTON_HEIGHT
 
                         mission_button.mission_id = mission_id
 
