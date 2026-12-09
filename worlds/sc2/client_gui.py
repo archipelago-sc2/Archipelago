@@ -396,8 +396,8 @@ class SC2Manager(GameManager):
                 if hint['finding_player'] == self.ctx.slot and not hint['found']:
                     self.hints_to_highlight.append(hint['location'])
 
-        MISSION_BUTTON_HEIGHT = 50
-        MISSION_BUTTON_PADDING = 6
+        MISSION_BUTTON_HEIGHT = self.ctx.settings.client.mission_button_height_pixels
+        MISSION_BUTTON_PADDING = self.ctx.settings.client.mission_button_spacing_pixels
 
         button_colours = {
             SC2Race.TERRAN: convert_button_colour(self.ctx.settings.client.terran_button_colour),
@@ -423,7 +423,7 @@ class SC2Manager(GameManager):
                 column_panel = ColumnLayout()
 
                 for column in layout.missions:
-                    category_panel = MissionCategory(padding=[3,MISSION_BUTTON_PADDING,3,MISSION_BUTTON_PADDING])
+                    category_panel = MissionCategory(padding=[MISSION_BUTTON_PADDING/2, MISSION_BUTTON_PADDING]*2)
 
                     for mission_data in column:
                         mission_id = mission_data.mission_id
