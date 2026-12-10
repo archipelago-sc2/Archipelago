@@ -794,7 +794,7 @@ def flag_mission_based_item_excludes(
 def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterItem]]) -> None:
     """Adds the `Allowed_Orphan` flag to items that shouldn't be filtered with their parents, like combat shield"""
     missions = world.custom_mission_order.get_used_missions()
-    MAX_ORPHAN_TERRAN_ITEMS = 5
+    MAX_ORPHAN_TERRAN_ITEMS = 6
     terran_candidate_items: set[str] = set()
     if SC2Mission.PIERCING_OF_THE_SHROUD in missions:
         for item_name in (
@@ -804,6 +804,7 @@ def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterI
             item_names.MARINE_MAGRAIL_MUNITIONS,
             item_names.MEDIC_STABILIZER_MEDPACKS,
             item_names.MARINE_LASER_TARGETING_SYSTEM,
+            item_names.MARINE_U_238_SHELLS,
         ):
             items = item_list.get(item_name, [])
             for item in items:
@@ -819,9 +820,9 @@ def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterI
             item_names.MARINE_MAGRAIL_MUNITIONS,
             item_names.MEDIC_STABILIZER_MEDPACKS,
             item_names.MARINE_LASER_TARGETING_SYSTEM,
+            item_names.MARINE_U_238_SHELLS,
             item_names.FIREBAT_NANO_PROJECTORS,
             item_names.FIREBAT_JUGGERNAUT_PLATING,
-            item_names.FIREBAT_STIMPACK,
             item_names.FIREBAT_MEDPACK,
         ):
             items = item_list.get(item_name, [])
