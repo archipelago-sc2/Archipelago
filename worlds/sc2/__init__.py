@@ -794,7 +794,7 @@ def flag_mission_based_item_excludes(
 def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterItem]]) -> None:
     """Adds the `Allowed_Orphan` flag to items that shouldn't be filtered with their parents, like combat shield"""
     missions = world.custom_mission_order.get_used_missions()
-    MAX_ORPHAN_TERRAN_ITEMS = 6
+    max_orphan_terran_items = 4
     terran_candidate_items: set[str] = set()
     if SC2Mission.PIERCING_OF_THE_SHROUD in missions:
         for item_name in (
@@ -813,6 +813,7 @@ def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterI
                     break
     # These rules only trigger on Standard tactics
     if SC2Mission.BELLY_OF_THE_BEAST in missions and world.options.required_tactics == RequiredTactics.option_basic:
+        max_orphan_terran_items = 6
         for item_name in (
             item_names.MARINE_COMBAT_SHIELD,
             item_names.MARINE_STIMPACK,
@@ -833,7 +834,7 @@ def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterI
     if terran_candidate_items:
         sorted_items = sorted(terran_candidate_items)
         world.random.shuffle(sorted_items)
-        for item_name in sorted_items[:MAX_ORPHAN_TERRAN_ITEMS]:
+        for item_name in sorted_items[:max_orphan_terran_items]:
             items = item_list[item_name]
             for item in items:
                 item.flags |= ItemFilterFlags.AllowedOrphan
