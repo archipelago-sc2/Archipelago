@@ -51,7 +51,7 @@ from .rules import SC2Logic, get_required_kerrigan_levels
 from . import settings
 from .pool_filter import filter_items
 from .mission_tables import SC2Campaign, SC2Mission, SC2Race, MissionFlag
-from .tables import HeroFlag
+from .tables import HeroFlag, STAT_MUTATORS
 from .regions import create_mission_order
 from .mission_order.mission_order import SC2MissionOrder
 from worlds.LauncherComponents import components, Component, launch as launch_component
@@ -380,12 +380,18 @@ def pack_hero_presence(presence: dict[SC2Mission, HeroFlag]) -> dict[str, int]:
 
 
 def calculate_mutator_order(world: SC2World) -> None:
-    for mutator, lvl in world.options.mutator_trap_item_max_levels.items():
-        world.mutator_trap_item_order.extend(mutator for i in range(lvl))
-    world.random.shuffle(world.mutator_trap_item_order)
-    for mutator, lvl in world.options.mutation_rate_max_levels.items():
-        world.mutation_rate_order.extend(mutator for i in range(lvl))
-    world.random.shuffle(world.mutation_rate_order)
+    def shuffled_order(levels: Mapping[str, int]) -> list[str]:
+        order: list[str] = []
+        for name, level in levels.items():
+            if name == STAT_MUTATORS:
+                order += world.random.sample(item_names.STAT_MUTATOR_ITEMS, level)
+            else:
+                order += [name] * level
+        world.random.shuffle(order)
+        return order
+
+    world.mutator_trap_item_order = shuffled_order(world.options.mutator_trap_item_max_levels.value)
+    world.mutation_rate_order = shuffled_order(world.options.mutation_rate_max_levels.value)
 
 
 def _get_column_display(index: int, single_row_layout: bool) -> str:

@@ -31,8 +31,11 @@ class StabilityOptions:
         ITEM_RE_INCLUSION,
     )
 
+STAT_MUTATORS = "Stat Mutators"
+
 mutators = {
     item_names.MUTATOR_GHOST_SPAWN: 5,
     item_names.MUTATOR_VOID_DUPLICATE: 5,
     item_names.MUTATOR_NYDUS_NETWORK: 5,
+    STAT_MUTATORS: len(item_names.STAT_MUTATOR_ITEMS),
 }
