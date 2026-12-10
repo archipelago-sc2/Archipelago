@@ -1809,25 +1809,26 @@ class MutatorTrapItemLimit(Range):
     default = 0
 
 
-class MutatorTrapItemMaxLevels(ItemDict):
-    """
-    Controls the max level of each individual Mutator
-    to be shuffled into the item pool as trap item.
+class _MutatorMaxLevels(OptionCounter):
+    default = mutators
+    valid_keys = mutators.keys()
+    min = 0
 
-    Setting a Mutator to 0 will prevent that Mutator
-    from shuffling into the item pool as trap item.
+    def verify_values(self) -> None:
+        super().verify_values()
+        for name, limit in self.value.items():
+            if limit > mutators[name]:
+                raise OptionError(f"{self.display_name}: {name} allows at most {mutators[name]}.")
+
+
+class MutatorTrapItemMaxLevels(_MutatorMaxLevels):
+    """
+    Sets the maximum level of each mutator that can be shuffled into the item pool as a trap.
+    Stat Mutators (0 to 7) sets how many different Stat Mutators are picked at random.
+    Set an entry to 0 to exclude it.
     """
     display_name = "Mutator Trap Item Max Levels"
 
-    default = mutators
-    valid_keys = default.keys()
-    max = 5;
-
-    def __init__(self, value: dict[str, int]):
-        # Allow zeros that the parent class doesn't allow
-        if any(item_count < 0 for item_count in value.values()):
-            raise Exception("Cannot have negative item weight.")
-        super(ItemDict, self).__init__(value)
 
 class MutationRateSource(Choice):
     """
@@ -1868,22 +1869,13 @@ class MutationRateEndpoint(Range):
     range_end = 100
     default = 80
 
-class MutationRateMaxLevels(ItemDict):
+class MutationRateMaxLevels(_MutatorMaxLevels):
     """
-    Controls the max level of each individual Mutator
-    to be applied over the course of the mission order.
+    Sets the maximum level of each mutator applied along the mission order.
+    Stat Mutators (0 to 7) sets how many different Stat Mutators are picked at random.
+    Set an entry to 0 to exclude it.
     """
     display_name = "Mutation Rate Max Levels"
-
-    default = mutators
-    valid_keys = default.keys()
-    max = 5;
-
-    def __init__(self, value: dict[str, int]):
-        # Allow zeros that the parent class doesn't allow
-        if any(item_count < 0 for item_count in value.values()):
-            raise Exception("Cannot have negative item weight.")
-        super(ItemDict, self).__init__(value)
 
 
 class DetectorItems(Choice):

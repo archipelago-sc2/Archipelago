@@ -710,11 +710,12 @@ class MissionClient:
             nydus_network = current_items[SC2Race.ANY][get_item_flag_word(item_names.MUTATOR_NYDUS_NETWORK)]
         else:
             nydus_network = self.ctx.nydus_network_level
-        return ("{} {} {} {}".format(
+        return ("{} {} {} {} {}".format(
             ghost_spawn,
             void_duplicate,
             current_items[SC2Race.ANY][get_item_flag_word(item_names.MUTATOR_ENABLE_CLOAK)],
             nydus_network,
+            current_items[SC2Race.ANY][FactionlessItemType.StatMutators.flag_word],
         ))
 
     def update_tech(self, current_items: dict[SC2Race, list[int]], kerrigan_level: int) -> None | Error[str]:
@@ -1305,7 +1306,12 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
         for mutator in islice(ctx.mutation_rate_order, mutator_count):
             mutator_item = item_tables.item_table[mutator]
             mutator_item_id = item_mod_ids.item_id_table[mutator]
-            accumulators[mutator_item.race][mutator_item_id.item_type.flag_word] += 1 << mutator_item_id.index
+            flag_word = mutator_item_id.item_type.flag_word
+            if mutator_item.quantity == 1:
+                # Single-level mutators may already be set by a received trap item
+                accumulators[mutator_item.race][flag_word] |= 1 << mutator_item_id.index
+            else:
+                accumulators[mutator_item.race][flag_word] += 1 << mutator_item_id.index
 
     return accumulators
 

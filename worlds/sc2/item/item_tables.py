@@ -407,6 +407,13 @@ item_table = {
     item_names.MUTATOR_VOID_DUPLICATE:       ItemData(1852, ANY, quantity=5, apclass=TRAP),
     item_names.MUTATOR_ENABLE_CLOAK:         ItemData(1853, ANY, apclass=TRAP),
     item_names.MUTATOR_NYDUS_NETWORK:        ItemData(1854, ANY, quantity=5, apclass=TRAP),
+    item_names.MUTATOR_TINY_BUT_MIGHTY:      ItemData(1855, ANY, apclass=TRAP),
+    item_names.MUTATOR_RESILIENT_ARMOR:      ItemData(1856, ANY, apclass=TRAP),
+    item_names.MUTATOR_DEBILITATING_WEAPONS: ItemData(1857, ANY, apclass=TRAP),
+    item_names.MUTATOR_TITANS_OF_WAR:        ItemData(1858, ANY, apclass=TRAP),
+    item_names.MUTATOR_AERIAL_MASTERS:       ItemData(1859, ANY, apclass=TRAP),
+    item_names.MUTATOR_EXPLOSIVE_TENDENCIES: ItemData(1860, ANY, apclass=TRAP),
+    item_names.MUTATOR_REJUVENATING_AURA:    ItemData(1861, ANY, apclass=TRAP),
 
     # Nova items
     item_names.NOVA_GHOST_VISOR:             ItemData(1900, T, apclass=PROG),

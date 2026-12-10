@@ -98,6 +98,7 @@ class FactionlessItemType(ItemTypeEnum):
     MutatorVoidDuplicate = "Void Duplicate Mutator", 15
     MutatorEnableCloak = "Enable Cloak Mutator", 16
     MutatorNydusNetwork = "Nydus Network Mutator", 17
+    StatMutators = "Stat Mutators", 18
     Keys = "Keys", -1
 
 

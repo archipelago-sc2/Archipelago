@@ -1134,6 +1134,23 @@ VESPENE_GEYSER_SIZE         = "Vespene Geyser Size"
 MUTATOR_GHOST_SPAWN         = "Ghost Spawn Mutator"
 MUTATOR_VOID_DUPLICATE      = "Void Duplicate Mutator"
 MUTATOR_NYDUS_NETWORK       = "Nydus Network Mutator"
+MUTATOR_TINY_BUT_MIGHTY = "Tiny but Mighty"
+MUTATOR_RESILIENT_ARMOR = "Resilient Armor"
+MUTATOR_DEBILITATING_WEAPONS = "Debilitating Weapons"
+MUTATOR_TITANS_OF_WAR = "Titans of War"
+MUTATOR_AERIAL_MASTERS = "Aerial Masters"
+MUTATOR_EXPLOSIVE_TENDENCIES = "Explosive Tendencies"
+MUTATOR_REJUVENATING_AURA = "Rejuvenating Aura"
+
+STAT_MUTATOR_ITEMS = (
+    MUTATOR_TINY_BUT_MIGHTY,
+    MUTATOR_RESILIENT_ARMOR,
+    MUTATOR_DEBILITATING_WEAPONS,
+    MUTATOR_TITANS_OF_WAR,
+    MUTATOR_AERIAL_MASTERS,
+    MUTATOR_EXPLOSIVE_TENDENCIES,
+    MUTATOR_REJUVENATING_AURA,
+)
 
 # does nothing by itself, just allows other mutators to apply cloak
 MUTATOR_ENABLE_CLOAK        = "Enable Cloak for Mutators"
