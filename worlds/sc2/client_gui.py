@@ -1,10 +1,12 @@
 import inspect
 from typing import *
 import asyncio
+import time
 import logging
 
 from BaseClasses import ItemClassification
 from NetUtils import JSONMessagePart
+from Utils import async_start
 from kvui import GameManager, HoverBehavior, ServerToolTip, KivyJSONtoTextParser, LogtoUI
 from kivy.app import App
 from kivy.clock import Clock
@@ -34,6 +36,9 @@ from .locations import LocationType
 from .options import LocationInclusion, MissionOrderScouting
 from . import SC2World
 from .apclient import setting_types
+
+
+logger = logging.getLogger("Starcraft2")
 
 
 def convert_button_colour(colour: setting_types.FColour) -> tuple[float, float, float]:
@@ -143,6 +148,42 @@ class SC2JSONtoKivyParser(KivyJSONtoTextParser):
             return super()._handle_text(node)
 
 
+class ButtonArena:
+    """Craeting kivy buttons is _slow_, so make them before necessary and recycle them."""
+    def __init__(self) -> None:
+        self.buttons: list[MissionButton] = []
+        self.allocated = 0
+        self.parents: dict[int, MissionCategory] = {}
+
+    def allocate(self, parent: MissionCategory) -> MissionButton:
+        if self.allocated >= len(self.buttons):
+            self.create()
+        result = self.buttons[self.allocated]
+        self.parents[result.arena_id] = parent
+        self.allocated += 1
+        return result
+
+    def create(self, count: int = 1) -> None:
+        for index in range(count):
+            new_button = MissionButton()
+            new_button.arena_id = len(self.buttons)
+            self.buttons.append(new_button)
+
+    async def pre_create_buttons(self, target: int) -> None:
+        while len(self.buttons) < target:
+            self.create(20)
+            await asyncio.sleep(0)
+
+    def reset(self) -> None:
+        for index in range(self.allocated):
+            self.buttons[index].is_exit = False
+            self.buttons[index].is_goal = False
+            self.buttons[index].is_dimmed = False
+            self.parents[self.buttons[index].arena_id].remove_widget(self.buttons[index])
+        self.parents.clear()
+        self.allocated = 0
+
+
 class SC2Manager(GameManager):
     base_title = "Archipelago Starcraft 2 Client"
 
@@ -165,11 +206,12 @@ class SC2Manager(GameManager):
         super().__init__(ctx)
         self.json_to_kivy_parser = SC2JSONtoKivyParser(ctx)
         self.minimized = False
+        self.button_arena = ButtonArena()
+        async_start(self.button_arena.pre_create_buttons(160))
 
     def on_start(self) -> None:
         window_width = self.ctx.settings.client.window_width
         window_height = self.ctx.settings.client.window_height
-        warnings: list[str] = []
         from kivy.core.window import Window
         original_size_x, original_size_y = Window.size
         Window.size = window_width, window_height
@@ -245,6 +287,7 @@ class SC2Manager(GameManager):
 
 
     def build_mission_table(self, dt) -> None:
+        start_time = time.perf_counter()
         if self.launching:
             assert self.campaign_panel is not None
             self.refresh_from_launching = False
@@ -296,13 +339,15 @@ class SC2Manager(GameManager):
         self.last_data_out_of_date = self.ctx.data_out_of_date
         if len(self.ctx.custom_mission_order) == 0:
             self.campaign_panel.add_widget(Label(text="Connect to a world to see a mission layout here."))
+            logger.debug(f"UI: Early exit took {time.perf_counter() - start_time}")
             return
 
         self.last_checked_locations = self.ctx.checked_locations.copy()
         self.last_items_received = sorted_items_received
         self.pending_redraw = False
 
-        self.mission_buttons = []
+        self.mission_buttons.clear()
+        self.button_arena.reset()
         search_words = self._search_query_words()
 
         available_missions, available_layouts, available_campaigns, unfinished_missions = calc_unfinished_nodes(self.ctx)
@@ -368,7 +413,10 @@ class SC2Manager(GameManager):
                             available_missions, available_layouts, available_campaigns, unfinished_missions
                         )
 
-                        mission_button = MissionButton(text=text, size_hint_y=None, height=MISSION_BUTTON_HEIGHT)
+                        mission_button = self.button_arena.allocate(category_panel)
+                        mission_button.text = text
+                        mission_button.size_hint_y = None
+                        mission_button.height = MISSION_BUTTON_HEIGHT
 
                         mission_button.mission_id = mission_id
 
@@ -383,6 +431,10 @@ class SC2Manager(GameManager):
                         race = campaign_race_exceptions.get(mission_obj, mission_race)
                         if race in button_colours:
                             mission_button.background_color = button_colours[race]
+                        else:
+                            mission_button.background_color = (1.0, 1.0, 1.0)
+
+                        # Search
                         search_parts = [
                             mission_obj.mission_name,
                             race.name,
@@ -428,6 +480,7 @@ class SC2Manager(GameManager):
             if button.hovered:
                 button.dispatch("on_enter")
                 break
+        logger.debug(f"UI: full redraw took {time.perf_counter() - start_time}")
 
     def mission_text(
         self, ctx: SC2Context, mission_id: int, mission_obj: SC2Mission,
@@ -591,7 +644,7 @@ class SC2Manager(GameManager):
                 self.launching = mission_id
                 if self.mission_search_input is not None:
                     self.mission_search_input.text = ""
-                Clock.schedule_once(self.finish_launching, 6)
+                Clock.schedule_once(self.finish_launching, 5)
 
     def open_mission_menu(self, button: MissionButton) -> None:
         # Will be assigned later, used to close menu in callbacks
