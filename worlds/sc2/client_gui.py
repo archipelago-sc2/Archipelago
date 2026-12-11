@@ -176,6 +176,9 @@ class ButtonArena:
 
     def reset(self) -> None:
         for index in range(self.allocated):
+            self.buttons[index].is_exit = False
+            self.buttons[index].is_goal = False
+            self.buttons[index].is_dimmed = False
             self.parents[self.buttons[index].arena_id].remove_widget(self.buttons[index])
         self.parents.clear()
         self.allocated = 0
@@ -428,6 +431,10 @@ class SC2Manager(GameManager):
                         race = campaign_race_exceptions.get(mission_obj, mission_race)
                         if race in button_colours:
                             mission_button.background_color = button_colours[race]
+                        else:
+                            mission_button.background_color = (1.0, 1.0, 1.0)
+
+                        # Search
                         search_parts = [
                             mission_obj.mission_name,
                             race.name,
