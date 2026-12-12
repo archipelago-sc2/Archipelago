@@ -482,7 +482,16 @@ def create_and_flag_explicit_item_locks_and_excludes(world: SC2World) -> list[Fi
     if world.options.exclude_overpowered_items.value == ExcludeOverpoweredItems.option_true:
         for item_name in item_groups.overpowered_items:
             auto_excludes[item_name] = 1
-    if world.options.vanilla_items_only.value == VanillaItemsOnly.option_true:
+    if world.options.vanilla_items_only.value == VanillaItemsOnly.option_vanilla_units:
+        # The unit groups include mercenaries and Zerg morphs.
+        units_and_buildings = {
+            *item_groups.terran_units, *item_groups.terran_buildings,
+            *item_groups.zerg_units, *item_groups.zerg_buildings,
+            *item_groups.protoss_units, *item_groups.protoss_buildings,
+        }
+        for item_name in units_and_buildings.difference(item_groups.vanilla_items):
+            auto_excludes[item_name] = item_tables.item_table[item_name].quantity
+    elif world.options.vanilla_items_only.value == VanillaItemsOnly.option_vanilla_items:
         for item_name, item_data in item_tables.item_table.items():
             if item_name in item_groups.terran_original_progressive_upgrades:
                 auto_excludes[item_name] = max(item_data.quantity - 1, auto_excludes.get(item_name, 0))

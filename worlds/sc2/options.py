@@ -664,11 +664,22 @@ class GenericUpgradeItems(Choice):
     option_bundle_all = 3
 
 
-class VanillaItemsOnly(Toggle):
-    """If turned on, the item pool is limited only to items that appear in the main 3 vanilla campaigns.
+class VanillaItemsOnly(Choice):
+    """Restricts the item pool to content from Wings of Liberty, Heart of the Swarm and Legacy of the Void.
+    Disabled: No vanilla restrictions.
+    Vanilla Items: Restrict units and upgrades to vanilla items, except Nova equipment.
+    Vanilla Units: Restrict units, morphs, mercenaries and buildings to vanilla ones. All applicable upgrades remain available.
     Weapon/Armor upgrades are unaffected; use max_upgrade_level to control maximum level.
     Locked Items may override these exclusions."""
     display_name = "Vanilla Items Only"
+    option_disabled = 0
+    option_vanilla_items = 1
+    option_vanilla_units = 2
+    default = option_disabled
+
+    # Preserve YAML values accepted by the former toggle
+    alias_false = alias_off = alias_no = alias_none = alias_null = alias_0 = option_disabled
+    alias_true = alias_on = alias_yes = alias_enabled = alias_1 = option_vanilla_items
 
 
 class ExcludeOverpoweredItems(Toggle):

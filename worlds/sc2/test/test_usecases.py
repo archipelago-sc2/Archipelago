@@ -651,7 +651,7 @@ class TestSupportedUseCases(Sc2SetupTestBase):
             'starter_unit': StarterUnit.option_balanced,
             'starting_supply_per_item': 2,
             'take_over_ai_allies': TakeOverAIAllies.option_false,
-            'vanilla_items_only': VanillaItemsOnly.option_false,
+            'vanilla_items_only': VanillaItemsOnly.option_disabled,
             'victory_cache': 0,
         }
         self.generate_world(world_options)
