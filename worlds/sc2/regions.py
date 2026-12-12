@@ -7,7 +7,7 @@ from .mission_tables import (
     campaign_final_mission_locations, campaign_alt_final_mission_locations
 )
 from .options import (
-    ShuffleNoBuild, RequiredTactics, ShuffleCampaigns,
+    RequiredTactics, ShuffleCampaigns,
     TakeOverAIAllies, MissionOrder,
     get_excluded_missions, get_enabled_campaigns, get_enabled_races,
     static_mission_orders,
@@ -94,7 +94,7 @@ def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None
     if world.options.required_tactics.value == RequiredTactics.option_basic:
         pools.move_mission(SC2Mission.SMASH_AND_GRAB, Difficulty.STARTER, Difficulty.EASY)
 
-        if world.options.shuffle_no_build.value == ShuffleNoBuild.option_false:
+        if world.options.shuffle_no_build.value == 0:
             # WoL
             pools.move_mission(SC2Mission.ZERO_HOUR, Difficulty.STARTER, Difficulty.EASY)
             pools.move_mission(SC2Mission.EVACUATION, Difficulty.STARTER, Difficulty.EASY)

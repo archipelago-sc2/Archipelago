@@ -100,6 +100,10 @@ class Starcraft2WebWorld(WebWorld):
     option_groups = option_groups
 
 
+NCO_ONLY_MIN_NO_BUILD_MISSIONS = 2
+"""NCO has two no-build missions (The Escape, In the Enemy's Shadow); NCO-only keeps both."""
+
+
 class SC2World(World):
     """
     StarCraft II is a science fiction real-time strategy video game developed and published by Blizzard Entertainment.
@@ -136,6 +140,8 @@ class SC2World(World):
         self.mutator_trap_item_order: list [str] = []
         self.mutation_rate_order: list [str] = []
         self.remove_kerrigan_items = False
+        self.excluded_no_build_missions: set[SC2Mission] | None = None
+        """No-build missions dropped by the shuffle_no_build count. Rolled once, on first use."""
 
     def create_item(self, name: str) -> StarcraftItem:
         data = item_tables.item_table[name]
@@ -210,17 +216,17 @@ class SC2World(World):
 
         # NCO-only requires no-builds to be able to actually generate
         if (self.options.required_tactics < options.RequiredTactics.option_chaos
-            and not self.options.shuffle_no_build
+            and self.options.shuffle_no_build.value < NCO_ONLY_MIN_NO_BUILD_MISSIONS
             and (
                 (self.options.enabled_campaigns.value - {SC2Campaign.EPILOGUE.campaign_name})
                 == {SC2Campaign.NCO.campaign_name}
             )
         ):
             logger.warning(
-                "NCO-only cannot generate without no-build missions; forcing no-build shuffling back on. "
-                "Note this check is disabled on chaos logic."
+                f"NCO-only cannot generate without no-build missions; raising the no-build mission count "
+                f"to {NCO_ONLY_MIN_NO_BUILD_MISSIONS}. Note this check is disabled on chaos logic."
             )
-            self.options.shuffle_no_build.value = options.ShuffleNoBuild.option_true
+            self.options.shuffle_no_build.value = NCO_ONLY_MIN_NO_BUILD_MISSIONS
 
     def create_regions(self) -> None:
         self.logic = SC2Logic(self)

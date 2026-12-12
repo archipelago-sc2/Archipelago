@@ -475,12 +475,18 @@ class ShuffleCampaigns(DefaultOnToggle):
     display_name = "Shuffle Campaigns"
 
 
-class ShuffleNoBuild(DefaultOnToggle):
+NO_BUILD_MISSION_COUNT = len([mission for mission in SC2Mission if MissionFlag.NoBuild in mission.flags])
+
+
+class ShuffleNoBuild(Range):
     """
-    Determines if the no-build missions are included in the shuffle.
-    If turned off, the no-build missions will not appear. Has no effect for Vanilla mission order.
+    Sets how many no-build missions can be included in the shuffle, picked at random.
+    0 removes all no-build missions. Has no effect for Vanilla mission order.
     """
-    display_name = "Shuffle No-Build Missions"
+    display_name = "No-Build Missions"
+    range_start = 0
+    range_end = NO_BUILD_MISSION_COUNT
+    default = NO_BUILD_MISSION_COUNT
 
 
 class StarterUnit(Choice):
@@ -2193,9 +2199,6 @@ def get_disabled_flags(world: 'SC2World') -> MissionFlag:
         (MissionFlag.Terran | MissionFlag.Zerg | MissionFlag.Protoss)
         ^ functools.reduce(lambda a, b: a | b, [race.get_mission_flag() for race in get_enabled_races(world)])
     )
-    # filter out no-build missions
-    if not world.options.shuffle_no_build.value:
-        excluded |= MissionFlag.NoBuild
     raceswap_option = world.options.enable_race_swap.value
     if raceswap_option == EnableRaceSwapVariants.option_disabled:
         excluded |= MissionFlag.RaceSwap
@@ -2240,9 +2243,37 @@ def get_excluded_missions(world: 'SC2World') -> set[SC2Mission]:
     for campaign in disabled_campaigns:
         excluded_missions = excluded_missions.union(campaign_mission_table[campaign])
 
+    # Limiting the number of no-build missions
+    excluded_missions = excluded_missions.union(get_excluded_no_build_missions(world, excluded_missions))
+
     # Exclusions for race_swap: pick_one are handled during mission order generation
 
     return excluded_missions
+
+
+def get_excluded_no_build_missions(world: 'SC2World', already_excluded: set[SC2Mission]) -> set[SC2Mission]:
+    """
+    Returns the no-build missions to drop so that at most `shuffle_no_build` no-build missions remain.
+    Each race-swap variant counts as its own mission.
+    The pick is rolled once per world and cached, as exclusions are computed more than once.
+    """
+    if world.options.mission_order.value == MissionOrder.option_vanilla:
+        return set()
+
+    cached: set[SC2Mission] | None = getattr(world, "excluded_no_build_missions", None)
+    if cached is not None:
+        return cached
+    keep_count = world.options.shuffle_no_build.value
+    candidates = sorted(
+        (mission for mission in SC2Mission if MissionFlag.NoBuild in mission.flags and mission not in already_excluded),
+        key=lambda mission: mission.id
+    )
+    excluded: set[SC2Mission] = set()
+    if keep_count < len(candidates):
+        kept = set(world.random.sample(candidates, keep_count))
+        excluded = set(candidates) - kept
+    world.excluded_no_build_missions = excluded
+    return excluded
 
 
 def is_mission_in_soa_presence(

@@ -171,7 +171,7 @@ class TestItemFiltering(Sc2SetupTestBase):
             'enabled_campaigns': {
                 SC2Campaign.WOL.campaign_name,
             },
-            'shuffle_no_build': options.ShuffleNoBuild.option_false,
+            'shuffle_no_build': 0,
             'mission_order': options.MissionOrder.option_grid,
             'starter_unit': options.StarterUnit.option_any_starter_unit,
         }
