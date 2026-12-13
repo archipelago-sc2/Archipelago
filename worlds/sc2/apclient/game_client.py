@@ -715,7 +715,7 @@ class MissionClient:
             void_duplicate,
             current_items[SC2Race.ANY][get_item_flag_word(item_names.MUTATOR_ENABLE_CLOAK)],
             nydus_network,
-            current_items[SC2Race.ANY][FactionlessItemType.StatMutators.flag_word],
+            current_items[SC2Race.ANY][FactionlessItemType.EnemyBuffMutators.flag_word],
         ))
 
     def update_tech(self, current_items: dict[SC2Race, list[int]], kerrigan_level: int) -> None | Error[str]:

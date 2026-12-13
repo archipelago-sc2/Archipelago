@@ -51,7 +51,7 @@ from .rules import SC2Logic, get_required_kerrigan_levels
 from . import settings
 from .pool_filter import filter_items
 from .mission_tables import SC2Campaign, SC2Mission, SC2Race, MissionFlag
-from .tables import HeroFlag, STAT_MUTATORS
+from .tables import HeroFlag, ENEMY_BUFF_MUTATORS
 from .regions import create_mission_order
 from .mission_order.mission_order import SC2MissionOrder
 from worlds.LauncherComponents import components, Component, launch as launch_component
@@ -383,8 +383,8 @@ def calculate_mutator_order(world: SC2World) -> None:
     def shuffled_order(levels: Mapping[str, int]) -> list[str]:
         order: list[str] = []
         for name, level in levels.items():
-            if name == STAT_MUTATORS:
-                order += world.random.sample(item_names.STAT_MUTATOR_ITEMS, level)
+            if name == ENEMY_BUFF_MUTATORS:
+                order += world.random.sample(item_names.ENEMY_BUFF_MUTATOR_ITEMS, level)
             else:
                 order += [name] * level
         world.random.shuffle(order)

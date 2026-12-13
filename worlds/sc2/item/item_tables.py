@@ -413,7 +413,7 @@ item_table = {
     item_names.MUTATOR_TITANS_OF_WAR:        ItemData(1858, ANY, apclass=TRAP),
     item_names.MUTATOR_AERIAL_MASTERS:       ItemData(1859, ANY, apclass=TRAP),
     item_names.MUTATOR_EXPLOSIVE_TENDENCIES: ItemData(1860, ANY, apclass=TRAP),
-    item_names.MUTATOR_REJUVENATING_AURA:    ItemData(1861, ANY, apclass=TRAP),
+    item_names.MUTATOR_DAMPENING_AURA:       ItemData(1861, ANY, apclass=TRAP),
 
     # Nova items
     item_names.NOVA_GHOST_VISOR:             ItemData(1900, T, apclass=PROG),

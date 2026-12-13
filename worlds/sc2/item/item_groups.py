@@ -246,7 +246,7 @@ class ItemGroupNames:
     OVERPOWERED_ITEMS = "Overpowered Items"
     DISABLED_ITEMS = "Disabled Items"
     MUTATOR_ITEMS = "Mutator Items"
-    STAT_MUTATORS = "Stat Mutators"
+    ENEMY_BUFF_MUTATORS = "Enemy Buff Mutators"
     UNRELEASED_ITEMS = "Unreleased Items"
     LEGACY_ITEMS = "Legacy Items"
 
@@ -2042,9 +2042,9 @@ item_name_groups[ItemGroupNames.MUTATOR_ITEMS] = mutator_items = [
     item_names.MUTATOR_GHOST_SPAWN,
     item_names.MUTATOR_VOID_DUPLICATE,
     item_names.MUTATOR_NYDUS_NETWORK,
-    *item_names.STAT_MUTATOR_ITEMS,
+    *item_names.ENEMY_BUFF_MUTATOR_ITEMS,
 ]
-item_name_groups[ItemGroupNames.STAT_MUTATORS] = list(item_names.STAT_MUTATOR_ITEMS)
+item_name_groups[ItemGroupNames.ENEMY_BUFF_MUTATORS] = list(item_names.ENEMY_BUFF_MUTATOR_ITEMS)
 
 # Opt-In items that do not show up by default.
 # These items need to be explicitly added, either by certain options
