@@ -100,9 +100,6 @@ class Starcraft2WebWorld(WebWorld):
     option_groups = option_groups
 
 
-NCO_ONLY_MIN_NO_BUILD_MISSIONS = 2
-"""NCO has two no-build missions (The Escape, In the Enemy's Shadow); NCO-only keeps both."""
-
 
 class SC2World(World):
     """
@@ -141,7 +138,6 @@ class SC2World(World):
         self.mutation_rate_order: list [str] = []
         self.remove_kerrigan_items = False
         self.excluded_no_build_missions: set[SC2Mission] | None = None
-        """No-build missions dropped by the shuffle_no_build count. Rolled once, on first use."""
 
     def create_item(self, name: str) -> StarcraftItem:
         data = item_tables.item_table[name]
@@ -214,7 +210,8 @@ class SC2World(World):
                 )
             self.options.enabled_campaigns.value = enabled_campaigns
 
-        # NCO-only requires no-builds to be able to actually generate
+        # NCO-only requires no-builds to be able to actually generate (The Escape and In The Enemy's Shadow)
+        NCO_ONLY_MIN_NO_BUILD_MISSIONS = 2
         if (self.options.required_tactics < options.RequiredTactics.option_chaos
             and self.options.shuffle_no_build.value < NCO_ONLY_MIN_NO_BUILD_MISSIONS
             and (
@@ -483,7 +480,6 @@ def create_and_flag_explicit_item_locks_and_excludes(world: SC2World) -> list[Fi
         for item_name in item_groups.overpowered_items:
             auto_excludes[item_name] = 1
     if world.options.vanilla_items_only.value == VanillaItemsOnly.option_vanilla_units:
-        # The unit groups include mercenaries and Zerg morphs.
         units_and_buildings = {
             *item_groups.terran_units, *item_groups.terran_buildings,
             *item_groups.zerg_units, *item_groups.zerg_buildings,
