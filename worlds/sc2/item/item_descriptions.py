@@ -686,7 +686,7 @@ item_descriptions = {
     """),
     item_names.MUTATOR_DAMPENING_AURA: inspect.cleandoc("""
         Enemy Queens, Brood Queens, Medics, Medivacs, Sentries, and their variants
-        grant other allies 33% reduction to spell and splash damage.
+        grant other allies 30% reduction to spell and splash damage.
     """),
     item_names.MUTATOR_ENABLE_CLOAK: inspect.cleandoc("""
         Mutator
