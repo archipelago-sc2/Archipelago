@@ -667,9 +667,9 @@ class GenericUpgradeItems(Choice):
 class VanillaItemsOnly(Choice):
     """Restricts the item pool to content from Wings of Liberty, Heart of the Swarm and Legacy of the Void.
     Disabled: No vanilla restrictions.
-    Vanilla Items: Restrict units and upgrades to vanilla items, except Nova equipment.
+    Vanilla Items: Restrict units and upgrades to vanilla items.
     Vanilla Units: Restrict units, morphs, mercenaries and buildings to vanilla ones. All applicable upgrades remain available.
-    Weapon/Armor upgrades are unaffected; use max_upgrade_level to control maximum level.
+    Weapon/Armor upgrades and Nova Equipment are unaffected; use max_upgrade_level to control maximum level of upgrades.
     Locked Items may override these exclusions."""
     display_name = "Vanilla Items Only"
     option_disabled = 0
