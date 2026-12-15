@@ -1152,9 +1152,26 @@ MINERAL_FIELD_SIZE          = "Mineral Field Size"
 VESPENE_GEYSER_SIZE         = "Vespene Geyser Size"
 
 # Mutators
-MUTATOR_GHOST_SPAWN         = "Ghost Spawn Mutator"
-MUTATOR_VOID_DUPLICATE      = "Void Duplicate Mutator"
-MUTATOR_NYDUS_NETWORK       = "Nydus Network Mutator"
+MUTATOR_GHOST_SPAWN          = "Ghost Spawn Mutator"
+MUTATOR_VOID_DUPLICATE       = "Void Duplicate Mutator"
+MUTATOR_NYDUS_NETWORK        = "Nydus Network Mutator"
+MUTATOR_TINY_BUT_MIGHTY      = "Tiny but Mighty Mutator"
+MUTATOR_RESILIENT_ARMOR      = "Resilient Armor Mutator"
+MUTATOR_DEBILITATING_WEAPONS = "Debilitating Weapons Mutator"
+MUTATOR_TITANS_OF_WAR        = "Titans of War Mutator"
+MUTATOR_AERIAL_MASTERS       = "Aerial Masters Mutator"
+MUTATOR_EXPLOSIVE_TENDENCIES = "Explosive Tendencies Mutator"
+MUTATOR_DAMPENING_AURA       = "Dampening Aura Mutator"
+
+ENEMY_BUFF_MUTATOR_ITEMS = (
+    MUTATOR_TINY_BUT_MIGHTY,
+    MUTATOR_RESILIENT_ARMOR,
+    MUTATOR_DEBILITATING_WEAPONS,
+    MUTATOR_TITANS_OF_WAR,
+    MUTATOR_AERIAL_MASTERS,
+    MUTATOR_EXPLOSIVE_TENDENCIES,
+    MUTATOR_DAMPENING_AURA,
+)
 
 # does nothing by itself, just allows other mutators to apply cloak
 MUTATOR_ENABLE_CLOAK        = "Enable Cloak for Mutators"
