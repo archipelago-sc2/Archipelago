@@ -452,7 +452,7 @@ item_table = {
     item_names.SON_OF_KORHAL_PROMOTION_GRANTED:     ItemData(1969, T, parent=item_names.SON_OF_KORHAL),
     item_names.AEGIS_GUARD_PROMOTION_GRANTED:       ItemData(1970, T, parent=item_names.AEGIS_GUARD),
     item_names.FIELD_RESPONSE_THETA_PROMOTION_GRANTED: ItemData(1971, T, parent=item_names.FIELD_RESPONSE_THETA),
-    item_names.MARINE_U_238_SHELLS:                 ItemData(1972, T, parent=item_names.MARINE),
+    item_names.MARINE_U_238_SHELLS:                 ItemData(1972, T, apclass=PROG, parent=item_names.MARINE),
     item_names.SIEGE_TANK_SERVO_COOLANT:            ItemData(1973, T, parent=item_names.SIEGE_TANK),
     item_names.SKY_FURY_PROMOTION_GRANTED:                  ItemData(1974, T, parent=item_names.SKY_FURY),
     item_names.SKY_FURY_GIANTSLAYER_ROUNDS:                 ItemData(1975, T, parent=item_names.SKY_FURY),
