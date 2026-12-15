@@ -158,13 +158,19 @@ class ColouredMessage:
 
 def generate_colour_for_name(name: str) -> str:
     # Get a deterministic arbitrary colour of sufficient brightness for the item class name
-    colour_hash = zlib.crc32(name.encode('utf-8')) & 0xffff
-    r = colour_hash >> 8
-    g = colour_hash & 0xff
-    if r + g < 0x80:
-        r += 0x40
-        g += 0x40
-    b = 0x15f - r//2 - g//2
+    colour_hash = zlib.crc32(name.encode('utf-8'))
+    Y = 0xcc if (colour_hash & 0x10000) else 0xbb
+    cb = (colour_hash >> 8) & 0xff
+    cr = colour_hash & 0xff
+    r = int(Y + (1.40200 * (cr - 0x80)))
+    g = int(Y - (0.34414 * (cb - 0x80)) - (0.71414 * (cr - 0x80)))
+    b = int(Y + 1.772200 * (cb - 0x80))
+    if r < 0: r = 0
+    if g < 0: g = 0
+    if b < 0: b = 0
+    if r > 0xff: r = 0xff
+    if g > 0xff: g = 0xff
+    if b > 0xff: b = 0xff
     return setting_types.hex_colour(setting_types.IColour(r, g, b), prefix="")
 
 
