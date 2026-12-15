@@ -179,6 +179,9 @@ class ButtonArena:
             self.buttons[index].is_exit = False
             self.buttons[index].is_goal = False
             self.buttons[index].is_dimmed = False
+            if self.buttons[index].hovered:
+                self.buttons[index].dispatch("on_leave")
+                self.buttons[index].hovered = False
             self.parents[self.buttons[index].arena_id].remove_widget(self.buttons[index])
         self.parents.clear()
         self.allocated = 0
@@ -207,6 +210,7 @@ class SC2Manager(GameManager):
         self.json_to_kivy_parser = SC2JSONtoKivyParser(ctx)
         self.minimized = False
         self.button_arena = ButtonArena()
+        self.set_colors()
         async_start(self.button_arena.pre_create_buttons(160))
 
     def on_start(self) -> None:
