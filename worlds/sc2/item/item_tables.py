@@ -41,6 +41,7 @@ KERRIGAN_UPGRADE = "Kerrigan Upgrade"
 NOVA_UPGRADE = "Nova Upgrade"
 ARTANIS_UPGRADE = "Artanis Upgrade"
 USER_TRAP = "Trap"
+USER_KEY = "Key"
 
 item_table = {
     # Terran units
@@ -103,8 +104,8 @@ item_table = {
     item_names.MISSILE_TURRET_HELLSTORM_BATTERIES:      ItemData(1203, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.MISSILE_TURRET),
     item_names.SCV_ADVANCED_CONSTRUCTION:               ItemData(1204, T, user_class=TERRAN_GLOBAL),
     item_names.SCV_DUAL_FUSION_WELDERS:                 ItemData(1205, T, user_class=TERRAN_GLOBAL),
-    item_names.PROGRESSIVE_FIRE_SUPPRESSION_SYSTEM:     ItemData(1206, T, user_class=TERRAN_TECHNOLOGY, quantity=2),
-    item_names.PROGRESSIVE_ORBITAL_COMMAND:             ItemData(1207, T, user_class=TERRAN_TECHNOLOGY, quantity=0, apclass=PROG),
+    item_names.PROGRESSIVE_FIRE_SUPPRESSION_SYSTEM:     ItemData(1206, T, user_class=TERRAN_GLOBAL, quantity=2),
+    item_names.PROGRESSIVE_ORBITAL_COMMAND:             ItemData(1207, T, user_class=TERRAN_GLOBAL, quantity=0, apclass=PROG),
     item_names.MARINE_STIMPACK:                         ItemData(1208, T, user_class=TERRAN_TECHNOLOGY, apclass=PROG, parent=item_names.MARINE),
     item_names.MARINE_COMBAT_SHIELD:                    ItemData(1209, T, user_class=TERRAN_TECHNOLOGY, apclass=PROG, parent=item_names.MARINE),
     item_names.MEDIC_ADVANCED_MEDIC_FACILITIES:         ItemData(1210, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.MEDIC),
@@ -362,7 +363,7 @@ item_table = {
     # Terran technologies 2
     item_names.SCIENCE_VESSEL_TACTICAL_JUMP:          ItemData(1750, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.SCIENCE_VESSEL),
     item_names.LIBERATOR_UED_MISSILE_TECHNOLOGY:      ItemData(1751, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.LIBERATOR),
-    item_names.PRIDE_OF_AUGUSTGRAD_FIELD_ASSIST_TARGETING_SYSTEM: ItemData(1752, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.BATTLECRUISER),
+    item_names.PRIDE_OF_AUGUSTGRAD_FIELD_ASSIST_TARGETING_SYSTEM: ItemData(1752, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.PRIDE_OF_AUGUSTGRAD),
     item_names.PREDATOR_ADAPTIVE_DEFENSES:            ItemData(1753, T, user_class=TERRAN_TECHNOLOGY, apclass=PROG, parent=item_names.PREDATOR),
     item_names.VIKING_DYNAMIC_AERIAL_SYSTEMS:         ItemData(1754, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.VIKING),
     item_names.MEDIVAC_RESOURCE_EFFICIENCY:           ItemData(1755, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.MEDIVAC),
@@ -1188,63 +1189,92 @@ item_table = {
 # Mission keys (key offset + 0-999)
 # Mission IDs start at 1 so the item IDs are moved down a space
 mission_key_item_table = {
-    item_names._TEMPLATE_MISSION_KEY.format(mission.mission_name):
-        ItemData(mission.id - 1 + SC2_KEY_ITEM_ID_OFFSET, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0)
-    for mission in SC2Mission
+    item_names._TEMPLATE_MISSION_KEY.format(mission.mission_name): ItemData(
+        mission.id - 1 + SC2_KEY_ITEM_ID_OFFSET,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0,
+    ) for mission in SC2Mission
 }
 # Numbered layout keys (key offset + 1000 - 1999)
 numbered_layout_key_item_table = {
-    item_names._TEMPLATE_NUMBERED_LAYOUT_KEY.format(number + 1):
-        ItemData(number + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0)
-    for number in range(len(SC2Mission))
+    item_names._TEMPLATE_NUMBERED_LAYOUT_KEY.format(number + 1): ItemData(
+        number + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0,
+    ) for number in range(len(SC2Mission))
 }
 # Numbered campaign keys (key offset + 2000 - 2999)
 numbered_campaign_key_item_table = {
-    item_names._TEMPLATE_NUMBERED_CAMPAIGN_KEY.format(number + 1):
-        ItemData(number + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 2, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0)
-    for number in range(len(SC2Mission))
+    item_names._TEMPLATE_NUMBERED_CAMPAIGN_KEY.format(number + 1): ItemData(
+        number + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 2,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0
+    ) for number in range(len(SC2Mission))
 }
 # Flavor keys (key offset + 3000 - 3999)
 flavor_key_item_table = {
-    item_names._TEMPLATE_FLAVOR_KEY.format(name):
-        ItemData(i + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 3, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0)
-    for (i, name) in enumerate(item_names._flavor_key_names)
+    item_names._TEMPLATE_FLAVOR_KEY.format(name): ItemData(
+        i + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 3,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0,
+    ) for (i, name) in enumerate(item_names._flavor_key_names)
 }
 # Named layout keys (key offset + 4000 - 4999)
 campaign_to_layout_names = get_used_layout_names()
 named_layout_key_item_table = {
-    item_names._TEMPLATE_NAMED_LAYOUT_KEY.format(layout_name, campaign.campaign_name):
-        ItemData(layout_start + i + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 4, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0)
-    for (campaign, (layout_start, layout_names)) in campaign_to_layout_names.items() for (i, layout_name) in enumerate(layout_names)
+    item_names._TEMPLATE_NAMED_LAYOUT_KEY.format(layout_name, campaign.campaign_name): ItemData(
+        layout_start + i + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 4,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0,
+    ) for (campaign, (layout_start, layout_names)) in campaign_to_layout_names.items() for (i, layout_name) in enumerate(layout_names)
 }
 # Named campaign keys (key offset + 5000 - 5999)
 campaign_names = [campaign.campaign_name for campaign in SC2Campaign if campaign != SC2Campaign.GLOBAL]
 named_campaign_key_item_table = {
-    item_names._TEMPLATE_NAMED_CAMPAIGN_KEY.format(campaign_name):
-        ItemData(i + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 5, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0)
-    for (i, campaign_name) in enumerate(campaign_names)
+    item_names._TEMPLATE_NAMED_CAMPAIGN_KEY.format(campaign_name): ItemData(
+        i + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 5,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0,
+    ) for (i, campaign_name) in enumerate(campaign_names)
 }
 # Numbered progressive keys (key offset + 6000 - 6999)
 numbered_progressive_keys = {
-    item_names._TEMPLATE_PROGRESSIVE_KEY.format(number + 1):
-        ItemData(number + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 6, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0)
-    for number in range(len(SC2Mission))
+    item_names._TEMPLATE_PROGRESSIVE_KEY.format(number + 1): ItemData(
+        number + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 6,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0,
+    ) for number in range(len(SC2Mission))
 }
 # Special keys (key offset + 7000 - 7999)
 special_keys = {
-    item_names.PROGRESSIVE_MISSION_KEY:
-        ItemData(0 + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 7, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0),
-    item_names.PROGRESSIVE_QUESTLINE_KEY:
-        ItemData(1 + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 7, SC2Race.ANY,
-                 apclass=ItemClassification.progression, quantity=0),
+    item_names.PROGRESSIVE_MISSION_KEY: ItemData(
+        0 + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 7,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0,
+    ),
+    item_names.PROGRESSIVE_QUESTLINE_KEY: ItemData(
+        1 + SC2_KEY_ITEM_ID_OFFSET + SC2_KEY_ITEM_SECTION_SIZE * 7,
+        SC2Race.ANY,
+        user_class=USER_KEY,
+        apclass=ItemClassification.progression,
+        quantity=0,
+    ),
 }
 key_item_table = {}
 key_item_table.update(mission_key_item_table)
