@@ -1,7 +1,9 @@
 import inspect
-from typing import *
+from typing import TYPE_CHECKING, Iterable
+from collections import Counter
 import asyncio
 import logging
+from dataclasses import dataclass
 
 from BaseClasses import ItemClassification
 from NetUtils import JSONMessagePart
@@ -21,7 +23,7 @@ from kivymd.uix.tooltip import MDTooltip
 from kivy.uix.scrollview import ScrollView
 from kivy.properties import StringProperty, BooleanProperty, NumericProperty
 
-from .client import SC2Context, calc_unfinished_nodes, is_mission_available, compute_received_items, STARCRAFT2
+from .client import SC2Context, calc_available_nodes, is_mission_available, compute_received_items, STARCRAFT2
 from .item.item_descriptions import item_descriptions
 from .item.item_annotations import ITEM_NAME_ANNOTATIONS
 from .mission_order.entry_rules import RuleData, SubRuleRuleData, ItemRuleData
@@ -107,6 +109,33 @@ class MissionSearchInput(TextInput):
     pass
 
 
+@dataclass(slots=True)
+class MissionAvailabilityInfo:
+    available_missions: set[int]
+    available_layouts: dict[int, list[int]]
+    available_campaigns: list[int]
+    unfinished_missions: set[int]
+
+
+def calc_unfinished_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
+    unfinished_missions: set[int] = set()
+
+    available_missions, available_layouts, available_campaigns = calc_available_nodes(ctx)
+
+    for mission_id in available_missions:
+        objectives = set(ctx.locations_for_mission_id(mission_id))
+        if objectives:
+            objectives_completed = ctx.checked_locations & objectives
+            if len(objectives_completed) < len(objectives):
+                unfinished_missions.add(mission_id)
+    return MissionAvailabilityInfo(
+        set(available_missions),
+        available_layouts,
+        available_campaigns,
+        unfinished_missions,
+    )
+
+
 class SC2JSONtoKivyParser(KivyJSONtoTextParser):
     def _handle_item_name(self, node: JSONMessagePart) -> str:
         item_name = node["text"]
@@ -146,16 +175,16 @@ class SC2JSONtoKivyParser(KivyJSONtoTextParser):
 class SC2Manager(GameManager):
     base_title = "Archipelago Starcraft 2 Client"
 
-    campaign_panel: Optional[MultiCampaignLayout] = None
-    campaign_scroll_panel: Optional[CampaignScroll] = None
+    campaign_panel: MultiCampaignLayout | None = None
+    campaign_scroll_panel: CampaignScroll | None = None
     mission_search_input: MissionSearchInput | None = None
     mission_search_tokens: dict[int, list[str]] = {}
-    last_checked_locations: Set[int] = set()
-    last_items_received: List[int] = []
+    last_checked_locations: set[int] = set()
+    last_items_received: list[int] = []
     last_shown_tooltip: int = -1
     last_data_out_of_date = False
-    mission_buttons: List[MissionButton] = []
-    launching: Union[bool, int] = False  # if int -> mission ID
+    mission_buttons: list[MissionButton] = []
+    launching: bool | int = False  # if int -> mission ID
     refresh_from_launching = True
     pending_redraw = True
     first_mission = ""
@@ -215,7 +244,7 @@ class SC2Manager(GameManager):
     def _normalize_for_search(text: str) -> str:
         return "".join(c for c in text.lower() if c.isalnum())
 
-    def _search_query_words(self) -> List[str]:
+    def _search_query_words(self) -> list[str]:
         if not self.mission_search_input:
             return []
         return [
@@ -225,7 +254,7 @@ class SC2Manager(GameManager):
         ]
 
     @staticmethod
-    def _query_matches_tokens(query_words: List[str], tokens: List[str]) -> bool:
+    def _query_matches_tokens(query_words: list[str], tokens: list[str]) -> bool:
         return all(any(word in token for token in tokens) for word in query_words)
 
     def _on_search_text(self, _instance: "MissionSearchInput", _value: str) -> None:
@@ -305,7 +334,7 @@ class SC2Manager(GameManager):
         self.mission_buttons = []
         search_words = self._search_query_words()
 
-        available_missions, available_layouts, available_campaigns, unfinished_missions = calc_unfinished_nodes(self.ctx)
+        availability_info = calc_unfinished_nodes(self.ctx)
 
         # The MultiCampaignLayout widget needs a default height of 15 (set in the .kv) to display the above Labels correctly
         multi_campaign_layout_height = 15
@@ -347,8 +376,8 @@ class SC2Manager(GameManager):
                 for column in layout.missions:
                     category_panel = MissionCategory(padding=[3,MISSION_BUTTON_PADDING,3,MISSION_BUTTON_PADDING])
 
-                    for mission in column:
-                        mission_id = mission.mission_id
+                    for mission_data in column:
+                        mission_id = mission_data.mission_id
 
                         # Empty mission slots
                         if mission_id == -1:
@@ -356,16 +385,20 @@ class SC2Manager(GameManager):
                             category_panel.add_widget(column_spacer)
                             continue
 
-                        mission_obj = lookup_id_to_mission[mission_id]
+                        mission = lookup_id_to_mission[mission_id]
+                        mission_remaining_locations, plando_locations, remaining_count = self.sort_unfinished_locations(mission_id)
                         mission_finished = self.ctx.is_mission_completed(mission_id)
                         is_layout_exit = mission_id in layout.exits and not mission_finished
                         is_campaign_exit = mission_id in campaign.exits and not mission_finished
 
                         text, tooltip = self.mission_text(
-                            self.ctx, mission_id, mission_obj,
+                            self.ctx, mission,
                             layout_idx, is_layout_exit, layout.name,
                             campaign_idx, is_campaign_exit, campaign.name,
-                            available_missions, available_layouts, available_campaigns, unfinished_missions
+                            availability_info,
+                            mission_remaining_locations,
+                            plando_locations,
+                            remaining_count,
                         )
 
                         mission_button = MissionButton(text=text, size_hint_y=None, height=MISSION_BUTTON_HEIGHT)
@@ -377,28 +410,30 @@ class SC2Manager(GameManager):
                         if is_layout_exit or is_campaign_exit:
                             mission_button.is_exit = True
 
-                        mission_race = mission_obj.race
+                        # Mission race colouring
+                        mission_race = mission.race
                         if mission_race == SC2Race.ANY:
-                            mission_race = mission_obj.campaign.race
-                        race = campaign_race_exceptions.get(mission_obj, mission_race)
+                            mission_race = mission.campaign.race
+                        race = campaign_race_exceptions.get(mission, mission_race)
                         if race in button_colours:
                             mission_button.background_color = button_colours[race]
+
+                        # Search
                         search_parts = [
-                            mission_obj.mission_name,
+                            mission.mission_name,
                             race.name,
-                            mission_obj.campaign.campaign_name,
-                            mission_obj.campaign.folder,
+                            mission.campaign.campaign_name,
+                            mission.campaign.folder,
                         ]
                         if any(loc in self.hints_to_highlight for loc in self.ctx.locations_for_mission_id(mission_id)):
                             search_parts.append("hint hinted")
                         if self.ctx.mission_order_scouting != MissionOrderScouting.option_none:
-                            mission_remaining, _, _ = self.sort_unfinished_locations(mission_id)
-                            mission_available = mission_id in available_missions
-                            campaign_locked = campaign_idx not in available_campaigns
-                            layout_locked = layout_idx not in available_layouts[campaign_idx]
-                            if self.is_scoutable(mission_remaining, mission_available, layout_locked, campaign_locked):
+                            mission_available = mission_id in availability_info.available_missions
+                            campaign_locked = campaign_idx not in availability_info.available_campaigns
+                            layout_locked = layout_idx not in availability_info.available_layouts[campaign_idx]
+                            if self.is_scoutable(mission_remaining_locations, mission_available, layout_locked, campaign_locked):
                                 categories: set[str] = set()
-                                for _, location_name, _ in mission_remaining:
+                                for _, location_name, _ in mission_remaining_locations:
                                     categories.update(self._scout_search_categories(location_name))
                                 search_parts.extend(categories)
                         tokens = [
@@ -430,25 +465,26 @@ class SC2Manager(GameManager):
                 break
 
     def mission_text(
-        self, ctx: SC2Context, mission_id: int, mission_obj: SC2Mission,
+        self, ctx: SC2Context, mission: SC2Mission,
         layout_id: int, is_layout_exit: bool, layout_name: str,
         campaign_id: int, is_campaign_exit: bool, campaign_name: str,
-        available_missions: list[int], available_layouts: dict[int, List[int]], available_campaigns: list[int],
-        unfinished_missions: Iterable[int]
-    ) -> Tuple[str, str]:
+        availability_info: MissionAvailabilityInfo,
+        mission_remaining_locations: list[tuple[LocationType, str, int]],
+        plando_locations: list[str],
+        remaining_location_count: int,
+    ) -> tuple[str, str]:
         COLOR_MISSION_AVAILABLE = setting_types.hex_colour(ctx.settings.client.mission_available_text_colour)
         COLOR_MISSION_CLEARED = setting_types.hex_colour(ctx.settings.client.mission_cleared_text_colour)
         COLOR_MISSION_LOCKED = setting_types.hex_colour(ctx.settings.client.mission_locked_text_colour)
         COLOR_MISSION_FINAL = setting_types.hex_colour(ctx.settings.client.mission_final_text_colour)
         COLOR_MISSION_FINAL_LOCKED = setting_types.hex_colour(ctx.settings.client.mission_final_locked_text_colour)
-        COLOR_FINAL_MISSION_REMINDER = "FF5151"  # light red
-        COLOR_VICTORY_LOCATION = "FFC156"  # gold
-        COLOR_TOOLTIP_DONE = "51FF51"  # light green
-        COLOR_TOOLTIP_NOT_DONE = "FF5151"  # light red
+        COLOR_FINAL_MISSION_REMINDER = "FF5151" # light red
+        COLOR_VICTORY_LOCATION = "FFC156" # gold
+        COLOR_TOOLTIP_DONE = "51FF51" # light green
+        COLOR_TOOLTIP_NOT_DONE = "FF5151" # light red
 
-        text = mission_obj.mission_name
-        tooltip: str = ""
-        mission_remaining_locations, plando_locations, remaining_count = self.sort_unfinished_locations(mission_id)
+        text = mission.mission_name
+        tooltip = ""
         remaining_goal_missions_locations_by_mission = [
             mission_locations for mission_locations, _, _ in [
                 self.sort_unfinished_locations(final_mission_id)
@@ -461,17 +497,17 @@ class SC2Manager(GameManager):
             for location in mission_locations
             if location[0] == LocationType.VICTORY
         ]
-        campaign_locked = campaign_id not in available_campaigns
-        layout_locked = layout_id not in available_layouts[campaign_id]
+        campaign_locked = campaign_id not in availability_info.available_campaigns
+        layout_locked = layout_id not in availability_info.available_layouts[campaign_id]
 
         # Map has uncollected locations
-        if mission_id in unfinished_missions:
+        if mission.id in availability_info.unfinished_missions:
             text = f"[color={COLOR_MISSION_AVAILABLE}]{text}[/color]"
-        elif mission_id in available_missions:
+        elif mission.id in availability_info.available_missions:
             text = f"[color={COLOR_MISSION_CLEARED}]{text}[/color]"
         # Map requirements not met
         else:
-            mission_rule, layout_rule, campaign_rule = ctx.mission_id_to_entry_rules[mission_id]
+            mission_rule, layout_rule, campaign_rule = ctx.mission_id_to_entry_rules[mission.id]
             mission_has_rule = mission_rule.amount > 0
             layout_has_rule = layout_rule.amount > 0
             extra_reqs = False
@@ -512,11 +548,11 @@ class SC2Manager(GameManager):
             tooltip += f"Required to beat {exit_for}"
 
         # Mark goal missions
-        if mission_id in self.ctx.final_mission_ids:
-            if mission_id in available_missions:
-                text = f"[color={COLOR_MISSION_FINAL}]{mission_obj.mission_name}[/color]"
+        if mission.id in self.ctx.final_mission_ids:
+            if mission.id in availability_info.available_missions:
+                text = f"[color={COLOR_MISSION_FINAL}]{mission.mission_name}[/color]"
             else:
-                text = f"[color={COLOR_MISSION_FINAL_LOCKED}]{mission_obj.mission_name}[/color]"
+                text = f"[color={COLOR_MISSION_FINAL_LOCKED}]{mission.mission_name}[/color]"
             if tooltip and not exit_for:
                 tooltip += "\n\n"
             elif exit_for:
@@ -538,7 +574,7 @@ class SC2Manager(GameManager):
                     )
 
         # Populate remaining location list
-        if remaining_count > 0:
+        if remaining_location_count > 0:
             if tooltip:
                 tooltip += "\n\n"
             tooltip += f"[b][color={COLOR_MISSION_AVAILABLE}]Uncollected locations[/color][/b]"
@@ -546,8 +582,7 @@ class SC2Manager(GameManager):
             victory_printed = False
 
             if self.ctx.mission_order_scouting != MissionOrderScouting.option_none:
-                mission_available =  mission_id in available_missions
-
+                mission_available =  mission.id in availability_info.available_missions
                 scoutable = self.is_scoutable(mission_remaining_locations, mission_available, layout_locked, campaign_locked)
             else:
                 scoutable = False
@@ -558,25 +593,31 @@ class SC2Manager(GameManager):
                 if location_type != last_location_type:
                     tooltip += f"\n[color={COLOR_MISSION_AVAILABLE}]{self.get_location_type_title(location_type)}:[/color]"
                     last_location_type = location_type
-                if location_type == LocationType.VICTORY:
-                    victory_count = len([loc for loc in mission_remaining_locations if loc[0] in (LocationType.VICTORY, LocationType.VICTORY_CACHE)])
-                    victory_loc = location_name.replace(":", f":[color={COLOR_VICTORY_LOCATION}]")
+                if location_type == LocationType.VICTORY or location_type == LocationType.VICTORY_CACHE:
+                    remaining_victory_locations = [
+                        loc for loc in mission_remaining_locations
+                        if loc[0] in (LocationType.VICTORY, LocationType.VICTORY_CACHE)
+                    ]
+                    victory_count = len(remaining_victory_locations)
+                    victory_loc = location_name.split(" Cache", 1)[0].replace(":", f":[color={COLOR_VICTORY_LOCATION}]")
                     if victory_count > 1:
                         victory_loc += f' ({victory_count})'
                     tooltip += f"\n- {victory_loc}[/color]"
                     victory_printed = True
+                    scouted_locations = [loc_name for _, loc_name, _ in remaining_victory_locations]
                 else:
                     tooltip += f"\n- {location_name}"
+                    scouted_locations = [location_name]
                 if scoutable:
-                    tooltip += self.handle_scout_display(location_name)
+                    tooltip += self.handle_scout_display(scouted_locations)
             if len(plando_locations) > 0:
                 tooltip += "\n[b]Plando:[/b]\n- "
                 tooltip += "\n- ".join(plando_locations)
 
         tooltip = f"[b]{text}[/b]\n" + tooltip
 
-        #If the mission has any hints pointing to a check, add asterisks around the mission name
-        if any(tuple(x in self.hints_to_highlight for x in self.ctx.locations_for_mission_id(mission_id))):
+        # If the mission has any hints pointing to a check, add asterisks around the mission name
+        if any(tuple(x in self.hints_to_highlight for x in self.ctx.locations_for_mission_id(mission.id))):
             text = "* " + text + " *"
 
         return text, tooltip
@@ -697,13 +738,14 @@ class SC2Manager(GameManager):
         return sorted(result), plando_locations, count
 
     def get_location_type_title(self, location_type: LocationType) -> str:
-        title = location_type.name.title().replace("_", " ")
-        if self.ctx.location_inclusions[location_type] == LocationInclusion.option_disabled:
-            title += " (Nothing)"
-        elif self.ctx.location_inclusions[location_type] == LocationInclusion.option_filler:
-            title += " (Filler)"
+        if location_type != LocationType.VICTORY_CACHE:
+            title = location_type.name.title().replace("_", " ")
         else:
-            title += ""
+            title = LocationType.VICTORY.name.title()
+        if (self.ctx.location_inclusions.get(location_type, LocationInclusion.option_enabled)
+            == LocationInclusion.option_filler
+        ):
+            title += " (Filler)"
         return title
 
     def is_scoutable(
@@ -721,34 +763,38 @@ class SC2Manager(GameManager):
             return True
         elif self.ctx.mission_order_scouting == MissionOrderScouting.option_available and mission_available:
             return True
-        elif self.ctx.mission_order_scouting == MissionOrderScouting.option_completed and len([loc for loc in remaining_locations if loc[0] in (LocationType.VICTORY, LocationType.VICTORY_CACHE)]) == 0:
+        elif (
+            self.ctx.mission_order_scouting == MissionOrderScouting.option_completed
+            and len([
+                loc for loc in remaining_locations
+                if loc[0] in (LocationType.VICTORY, LocationType.VICTORY_CACHE)
+            ]) == 0
+        ):
             # Assuming that when a mission is completed, all victory location are removed
             return True
         else:
             return False
 
-    def handle_scout_display(self, location_name: str) -> str:
+    def handle_scout_display(self, location_names: list[str]) -> str:
         if self.ctx.mission_item_classification is None:
             return ""
-        # Only one information is provided for the victory locations of a mission
-        if " Cache (" in location_name:
-            location_name = location_name.split(" Cache")[0]
-        item_classification_key = self.ctx.mission_item_classification.get(location_name)
-        if item_classification_key is None:
-            return ""
-        if ((ItemClassification.progression & item_classification_key)
-            and (ItemClassification.useful & item_classification_key)
-        ):
-            # Uncommon, but some games do this to show off that an item is super-important
-            # This can also happen on a victory display if the cache holds both progression and useful
-            return " [color=AF99EF](Useful+Progression)[/color]"
-        if ItemClassification.progression & item_classification_key:
-            return " [color=AF99EF](Progression)[/color]"
-        if ItemClassification.useful & item_classification_key:
-            return " [color=6D8BE8](Useful)[/color]"
-        if self.ctx.settings.client.scouting_show_traps and (ItemClassification.trap & item_classification_key):
-            return " [color=FA8072](Trap)[/color]"
-        return " [color=00EEEE](Filler)[/color]"
+        result: list[str] = []
+        added_classes: set[str] = set()
+        for location_name in location_names:
+            item_class_key = self.ctx.mission_item_classification.get(location_name)
+            if item_class_key is None:
+                continue
+            item_class_name = self.ctx.item_class_names[item_class_key]
+            if item_class_name == "Trap" and not self.ctx.settings.client.scouting_show_traps:
+                item_class_name = "Filler"
+            if item_class_name in added_classes:
+                continue
+            added_classes.add(item_class_name)
+            item_class_colour = self.ctx.item_class_to_colour[item_class_name]
+            result.append(f"[color={item_class_colour}]({item_class_name})[/color]")
+        if result:
+            return " " + ("".join(result))
+        return ""
 
     def _scout_search_categories(self, location_name: str) -> list[str]:
         if self.ctx.mission_item_classification is None:
