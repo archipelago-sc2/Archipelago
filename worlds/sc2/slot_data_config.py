@@ -219,7 +219,7 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
         mission_item_classification: dict[str, int] = {}
 
         def get_classification(item: 'Item') -> str:
-            item_world = AutoWorldRegister.world_types[item.game]
+            item_world = world.multiworld.worlds[item.player]
             if hasattr(item_world, "item_classifications"):
                 candidate = item_world.item_classifications.get(item.name)
                 if candidate is not None:
