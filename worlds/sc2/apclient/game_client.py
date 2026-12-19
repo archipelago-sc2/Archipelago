@@ -253,7 +253,7 @@ class MissionClient:
             warning_key = ("mission", map_file, mission_race)
             if warning_key not in self.warned_identity_mismatches:
                 self.warned_identity_mismatches.add(warning_key)
-                logger.debug(
+                logger.warning(
                     "%s reports map %s (%s), but no valid mission mapping was found "
                     "from %s (%s). Mission checks and setup are paused until the map is identified.",
                     "Loaded save" if save_loaded else "Game",
