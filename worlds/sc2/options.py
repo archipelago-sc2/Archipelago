@@ -1129,6 +1129,22 @@ class GrantStoryLevels(Choice):
     option_minimum = 2
     default = option_minimum
 
+class StoryHeroReplacements(OptionSet):
+    """
+    Replace campaign heroes with their customizable Archipelago versions.
+    Nova applies to Ghost of a Chance. Artanis applies to The Infinite Cycle and
+    the final section of Templar's Return. Leave empty to keep the original heroes.
+    Nova Auto and Artanis Auto only replace a hero who appears elsewhere in the
+    generated mission order. Explicit selections take priority over Auto.
+    """
+    display_name = "Story Hero Replacements"
+    valid_keys = {"Nova", "Artanis", "Nova Auto", "Artanis Auto"}
+    default = frozenset()
+
+    def verify(self, world: Type['World'], player_name: str, plando_options: PlandoOptions) -> None:
+        standardize_option_set_keys(self, self.valid_keys)
+
+
 class EnabledHeroes(OptionSet):
     """
     Determines the Heroes used in missions
@@ -1966,6 +1982,7 @@ class Starcraft2Options(PerGameCommonOptions):
     nova_max_weapons: NovaMaxWeapons
     nova_max_gadgets: NovaMaxGadgets
     enabled_heroes: EnabledHeroes
+    story_hero_replacements: StoryHeroReplacements
     hero_presence: HeroPresence
     kerrigan_presence: KerriganPresence
     nova_presence: NovaPresence

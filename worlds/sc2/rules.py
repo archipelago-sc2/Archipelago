@@ -8,6 +8,7 @@ from .options import (
     RequiredTactics,
     AllInMap,
     GrantStoryTech,
+    KerriganPrimalStatus,
     SpearOfAdunPassiveAbilityPresence,
     MissionOrder,
 )
@@ -73,6 +74,7 @@ class SC2Logic:
         self.player = world.player
         self.logic_level = world.options.required_tactics.value
         self.advanced_tactics = self.logic_level != RequiredTactics.option_basic
+        self.kerrigan_primal_status = world.options.kerrigan_primal_status.value
         self.take_over_ai_allies = bool(world.options.take_over_ai_allies)
         self.kerrigan_levels_per_mission_completed = world.options.kerrigan_levels_per_mission_completed.value
         self.kerrigan_levels_per_mission_completed_cap = world.options.kerrigan_levels_per_mission_completed_cap.value
@@ -103,6 +105,7 @@ class SC2Logic:
 
         # Conditionally changed by the world after finalizing missions
         self.hero_presence: dict[SC2Mission, HeroFlag] = {}
+        self.story_hero_replacements = HeroFlag.NONE
         self.grant_hero_items: set[SC2Mission] = set()
         """Tracks missions for which the client will automatically add items up to basic hero competency"""
 
@@ -1780,6 +1783,22 @@ class SC2Logic:
             item_names.NOVA_DOMINATION,
         ), self.player)
 
+    def ghost_of_a_chance_requirement(self, state: CollectionState) -> bool:
+        return (
+            not (self.story_hero_replacements & HeroFlag.NOVA)
+            or SC2Mission.GHOST_OF_A_CHANCE in self.grant_hero_items
+            or self.grant_story_tech == GrantStoryTech.option_grant
+            or (
+                self.nova_ranged_weapon(state)
+                and state.has_any((item_names.NOVA_DOMINATION, item_names.NOVA_C20A_CANISTER_RIFLE), self.player)
+                and (self.nova_full_stealth(state) or self.nova_heal(state))
+                and state.has_any((
+                    item_names.NOVA_C20A_CANISTER_RIFLE, item_names.NOVA_PLASMA_RIFLE,
+                    item_names.NOVA_BLAZEFIRE_GUNBLADE,
+                ), self.player)
+            )
+        )
+
     def nova_ranged_weapon(self, state: CollectionState) -> bool:
         return state.has_any((
             item_names.NOVA_C20A_CANISTER_RIFLE,
@@ -2404,9 +2423,41 @@ class SC2Logic:
         ), self.player)
 
     def artanis_any_weapon_aspect(self, state: CollectionState) -> bool:
-        return state.has_any(
+        return self.artanis_weapon_aspect_count(state) >= 1
+
+    def artanis_weapon_aspect_count(self, state: CollectionState) -> int:
+        return state.count_from_list_unique(
             item_groups.artanis_weapon_aspect_active + item_groups.artanis_weapon_aspect_passive,
             self.player,
+        )
+
+    def story_artanis_requirement(
+        self, state: CollectionState, extra_defenses: tuple[str, ...] = (),
+    ) -> bool:
+        """Check the weapon aspect, area damage and defenses needed by story Artanis."""
+        if not (self.story_hero_replacements & HeroFlag.ARTANIS):
+            return True
+        area_damage = (
+            item_names.ARTANIS_LIGHTNING_DASH,
+            item_names.ARTANIS_CLEANSING_SMITE,
+            item_names.ARTANIS_BLADE_WALTZ,
+            item_names.ARTANIS_VOLTAIC_SHOCK,
+        )
+
+        defenses = (
+            item_names.ARTANIS_VALOR_OF_THE_FIRSTBORN,
+            item_names.ARTANIS_ASTRAL_WIND,
+            item_names.ARTANIS_SHIELD_OVERLOAD,
+            item_names.ARTANIS_FORCE_OF_WILL,
+            item_names.ARTANIS_RESURGENCE,
+            *extra_defenses,
+        )
+        required_aspects = 1 if self.advanced_tactics else 2
+        required_defenses = 2 if self.advanced_tactics else 3
+        return (
+            self.artanis_weapon_aspect_count(state) >= required_aspects
+            and state.has_any(area_damage, self.player)
+            and state.count_from_list_unique(defenses, self.player) >= required_defenses
         )
 
     def artanis_active_ability_count(self, state: CollectionState) -> int:
@@ -3225,19 +3276,49 @@ class SC2Logic:
             )
         )
 
+    def infinite_cycle_primal_form(self, state: CollectionState) -> bool:
+        if self.kerrigan_primal_status == KerriganPrimalStatus.option_item:
+            return state.has(item_names.KERRIGAN_PRIMAL_FORM, self.player)
+        if self.kerrigan_primal_status == KerriganPrimalStatus.option_half_completion:
+            return 2 * state.count_group("Missions", self.player) >= self.total_mission_count
+        if self.kerrigan_primal_status == KerriganPrimalStatus.option_level_35:
+            return self.kerrigan_total_level_cap >= 35 and self.kerrigan_levels(state, 35)
+        return self.kerrigan_primal_status in (
+            KerriganPrimalStatus.option_vanilla, KerriganPrimalStatus.option_always_zerg,
+        )
+
     def the_infinite_cycle_requirement(self, state: CollectionState) -> bool:
+        if SC2Mission.THE_INFINITE_CYCLE in self.grant_hero_items:
+            return True
+        if not self.kerrigan_levels(state, 70):
+            return False
+        passives = (
+            item_names.KERRIGAN_FURY,
+            item_names.KERRIGAN_CHAIN_REACTION,
+            item_names.KERRIGAN_ABILITY_EFFICIENCY,
+        )
+        if self.infinite_cycle_primal_form(state):
+            if not state.has_any(passives, self.player):
+                return False
+        elif not state.has_all(passives, self.player):
+            return False
+        # Ensure Kerrigan has at least some form of strong single target damage
+        # and Artanis has at least some form of strong AoE damage
+        single_target = [
+            item_names.KERRIGAN_KINETIC_BLAST,
+            item_names.KERRIGAN_LEAPING_STRIKE,
+            item_names.KERRIGAN_SPAWN_BANELINGS,
+            item_names.KERRIGAN_SPAWN_LEVIATHAN,
+        ]
+
+        # Vanilla Artanis covers area damage and defense.
+        if not (self.story_hero_replacements & HeroFlag.ARTANIS):
+            return state.has_any(single_target, self.player)
+
+        extra_defenses = (item_names.KERRIGAN_MEND, item_names.KERRIGAN_HEROIC_FORTITUDE) if self.advanced_tactics else ()
         return (
-            SC2Mission.THE_INFINITE_CYCLE in self.grant_hero_items
-            or (
-                self.kerrigan_levels(state, 70)
-                and state.has_any((
-                    item_names.KERRIGAN_KINETIC_BLAST,
-                    item_names.KERRIGAN_SPAWN_BANELINGS,
-                    item_names.KERRIGAN_LEAPING_STRIKE,
-                    item_names.KERRIGAN_SPAWN_LEVIATHAN,
-                ), self.player)
-                and self.basic_kerrigan(state)
-            )
+            state.has_any(single_target, self.player)
+            and self.story_artanis_requirement(state, extra_defenses)
         )
 
     def protoss_templars_charge_basic_requirement(self, state: CollectionState) -> bool:
@@ -3301,11 +3382,18 @@ class SC2Logic:
             or state.has_any(item_groups.TEMPLARS_RETURN_PROTOSS_UNITS, self.player)
         )
 
+    def templars_return_phase_3_artanis_requirement(self, state: CollectionState) -> bool:
+        return (
+            SC2Mission.TEMPLAR_S_RETURN in self.grant_hero_items
+            or self.story_artanis_requirement(state)
+        )
+
     def templars_return_phase_3_reach_colossus_basic_requirement(self, state: CollectionState) -> bool:
         return (
             self.grant_story_tech == GrantStoryTech.option_grant
             or (
                 self.templars_return_phase_2_basic_requirement(state)
+                and self.templars_return_phase_3_artanis_requirement(state)
                 and state.has_all((
                     item_names.ZEALOT_WHIRLWIND, item_names.VANGUARD_RAPIDFIRE_CANNON
                 ), self.player)
@@ -3315,9 +3403,12 @@ class SC2Logic:
     def templars_return_phase_3_reach_colossus_advanced_requirement(self, state: CollectionState) -> bool:
         return (
             self.grant_story_tech == GrantStoryTech.option_grant
-            or state.has_any((
-                item_names.ZEALOT_WHIRLWIND, item_names.VANGUARD_RAPIDFIRE_CANNON,
-            ), self.player)
+            or (
+                self.templars_return_phase_3_artanis_requirement(state)
+                and state.has_any((
+                    item_names.ZEALOT_WHIRLWIND, item_names.VANGUARD_RAPIDFIRE_CANNON,
+                ), self.player)
+            )
         )
 
     def templars_return_phase_3_reach_dts_basic_requirement(self, state: CollectionState) -> bool:

@@ -52,6 +52,7 @@ from . import settings
 from .pool_filter import filter_items
 from .mission_tables import SC2Campaign, SC2Mission, SC2Race, MissionFlag
 from .tables import HeroFlag
+from .mission_order.generation import mission_heroes
 from .regions import create_mission_order
 from .mission_order.mission_order import SC2MissionOrder
 from worlds.LauncherComponents import components, Component, launch as launch_component
@@ -238,15 +239,6 @@ class SC2World(World):
                     )
                     self.options.kerrigan_total_level_cap.value = required_levels
                     self.logic.kerrigan_total_level_cap = required_levels
-        # TODO (Snarky): Make work with Hero Presence
-        # if (
-        #     NovaPresenceOptions.GHOST_OF_A_CHANCE_AUTO in self.options.nova_presence
-        #     and MissionFlag.Nova in self.custom_mission_order.get_used_flags()
-        #     and not self.logic.nova_items_granted
-        # ):
-        #     # check if Nova is used anywhere and just modify the option
-        #     self.options.nova_presence.value.add(NovaPresenceOptions.GHOST_OF_A_CHANCE)
-
 
     def create_items(self) -> None:
         # Starcraft 2-specific item setup:
@@ -415,7 +407,8 @@ def setup_events(player: int, locked_locations: list[str], location_cache: list[
 
 def get_hero_item_removal_flags(world: SC2World) -> tuple[bool, bool, bool]:
     missions = world.custom_mission_order.get_used_missions()
-        # Hero items are removed if all of the missions that hero appears in have tech granted
+    assert world.logic
+    # Remove hero items when all appearances grant tech.
     # Tech granted calculation happens in mission_order/generation.py
     remove_kerrigan_items = True
     remove_nova_items = True
@@ -423,16 +416,7 @@ def get_hero_item_removal_flags(world: SC2World) -> tuple[bool, bool, bool]:
     for mission in missions:
         if mission in world.logic.grant_hero_items:
             continue
-        if MissionFlag.HeroSystemUnsupported in mission.flags:
-            heroes = HeroFlag.NONE
-            if MissionFlag.Nova in mission.flags:
-                heroes |= HeroFlag.NOVA
-            if MissionFlag.Kerrigan in mission.flags:
-                heroes |= HeroFlag.KERRIGAN
-            if MissionFlag.Artanis in mission.flags:
-                heroes |= HeroFlag.ARTANIS
-        else:
-            heroes = world.hero_presence.get(mission, HeroFlag.NONE)
+        heroes = mission_heroes(mission, world.hero_presence, world.logic.story_hero_replacements)
         if HeroFlag.NOVA & heroes:
             remove_nova_items = False
         if HeroFlag.KERRIGAN & heroes:

@@ -401,6 +401,25 @@ class StarcraftClientProcessor(ClientCommandProcessor):
         self._handle_hero_presence_command(args, HeroFlag.ARTANIS, "Artanis", "artanis_presence")
 
     @mark_raw
+    def _cmd_story_hero_replacements(self, args: str = "") -> None:
+        """Select vanilla, nova, artanis, both or reset for future launches. Does not change seed logic or items."""
+        choices = {
+            "vanilla": HeroFlag.NONE,
+            "nova": HeroFlag.NOVA,
+            "artanis": HeroFlag.ARTANIS,
+            "both": HeroFlag.NOVA | HeroFlag.ARTANIS,
+            "reset": self.ctx.base_story_hero_replacements,
+        }
+        key = args.strip().casefold()
+        if key:
+            if key not in choices:
+                self.output("Usage: /story_hero_replacements vanilla|nova|artanis|both|reset")
+                return
+            self.ctx.story_hero_replacements = choices[key]
+        active = next((name for name, flags in choices.items() if flags == self.ctx.story_hero_replacements), "unknown")
+        self.output(f"Story hero replacements for subsequent launches: {active}. Seed logic and items are unchanged.")
+
+    @mark_raw
     def _cmd_load_settings(self, args: str = "") -> None:
         """Reloads settings from Documents/Archipelago/sc2settings.ini"""
         client_settings.load_settings(self.ctx.settings, sc2_logger)
@@ -920,6 +939,8 @@ class SC2Context(CommonContext):
         self.lowest_maximum_supply: int = options.LowestMaximumSupply.default
         self.research_cost_reduction_per_item: int = options.ResearchCostReductionPerItem.default
         self.enabled_heroes: frozenset[str] = EnabledHeroes.default
+        self.base_story_hero_replacements = HeroFlag.NONE
+        self.story_hero_replacements = HeroFlag.NONE
         self.base_hero_presence: dict[SC2Mission, int] = {}
         self.hero_presence: dict[SC2Mission, int] = {}
         self.mercenary_highlanders: int = 0
@@ -1187,14 +1208,9 @@ class SC2Context(CommonContext):
                 self.base_hero_presence = self.default_hero_presence(True)
             else:
                 self.base_hero_presence = self.unpack_hero_presence(hero_presence_args)
-            # # TODO (Snarky): NCO Nova is currently disabled. Revisit if enabled.
-            # # Generic Nova presence never made it to live, so it doesn't need compat code
-            # if self.slot_data_version < 4:
-            #     if v3_data.get("nova_covert_ops_only", True):
-            #     else:
-            # if self.slot_data_version < 5:
-            #     if slot_data.get("use_nova_wol_fallback", True):
-            #     else:
+            legacy_nova = HeroFlag.NONE if slot_data.get("use_nova_wol_fallback", True) else HeroFlag.NOVA
+            self.base_story_hero_replacements = HeroFlag(slot_data.get("story_hero_replacements", legacy_nova))
+            self.story_hero_replacements = self.base_story_hero_replacements
             if self.slot_data_version < 5:
                 if slot_data.get("kerrigan_presence", 0) == 0:
                     # vanilla

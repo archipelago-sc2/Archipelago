@@ -8,8 +8,9 @@ from typing import Iterable, Callable
 from BaseClasses import ItemClassification, MultiWorld
 import Options as CoreOptions
 from .. import options, rules_mapping, mission_tables, locations
-from ..item import item_tables, virtual_items
+from ..item import item_names, item_tables, virtual_items
 from ..rules import SC2Logic
+from ..tables import HeroFlag
 from . import test_base
 
 

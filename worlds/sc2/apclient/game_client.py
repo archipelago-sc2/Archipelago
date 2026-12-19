@@ -153,7 +153,6 @@ class MissionClient:
         )
         skip_cutscenes = 1 if self.ctx.settings.game.skip_cutscenes else 0
         disable_forced_camera = 1 if self.ctx.settings.game.disable_forced_camera else 0
-        nova_presence = 0  # unused for now
         if is_kerrigan_primal(self.ctx, kerrigan_level):
             primal_item = item_tables.item_table[item_names.KERRIGAN_PRIMAL_FORM]
             primal_id = item_mod_ids.item_id_table[item_names.KERRIGAN_PRIMAL_FORM]
@@ -171,7 +170,7 @@ class MissionClient:
             f" {self.ctx.take_over_ai_allies}"
             f" {soa_options}"
             f" {self.ctx.mission_order}"
-            f" {nova_presence}"
+            f" {int(self.ctx.story_hero_replacements)}"
             f" {self.ctx.grant_story_levels}"
             f" {self.ctx.enable_morphling}"
             f" {mission_variant}"
@@ -1400,7 +1399,8 @@ def calculate_kerrigan_options(ctx: 'SC2Context') -> int:
 
 def calculate_story_tech(ctx: 'SC2Context', mission: SC2Mission) -> int:
     if (
-        (MissionFlag.Nova|MissionFlag.Kerrigan) & mission.flags
+        ((MissionFlag.Nova | MissionFlag.Kerrigan) & mission.flags
+         or mission in (SC2Mission.GHOST_OF_A_CHANCE, SC2Mission.TEMPLAR_S_RETURN))
         and MissionFlag.NoBuild in mission.flags
         and mission.id in ctx.grant_hero_items
     ):
