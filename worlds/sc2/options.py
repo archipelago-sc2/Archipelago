@@ -475,12 +475,18 @@ class ShuffleCampaigns(DefaultOnToggle):
     display_name = "Shuffle Campaigns"
 
 
-class ShuffleNoBuild(DefaultOnToggle):
+NO_BUILD_MISSION_COUNT = len([mission for mission in SC2Mission if MissionFlag.NoBuild in mission.flags])
+
+
+class ShuffleNoBuild(Range):
     """
-    Determines if the no-build missions are included in the shuffle.
-    If turned off, the no-build missions will not appear. Has no effect for Vanilla mission order.
+    Sets how many no-build missions can be included in the shuffle, picked at random.
+    0 removes all no-build missions. Has no effect for Vanilla mission order.
     """
-    display_name = "Shuffle No-Build Missions"
+    display_name = "No-Build Missions"
+    range_start = 0
+    range_end = NO_BUILD_MISSION_COUNT
+    default = NO_BUILD_MISSION_COUNT
 
 
 class StarterUnit(Choice):
@@ -658,11 +664,22 @@ class GenericUpgradeItems(Choice):
     option_bundle_all = 3
 
 
-class VanillaItemsOnly(Toggle):
-    """If turned on, the item pool is limited only to items that appear in the main 3 vanilla campaigns.
-    Weapon/Armor upgrades are unaffected; use max_upgrade_level to control maximum level.
+class VanillaItemsOnly(Choice):
+    """Restricts the item pool to content from Wings of Liberty, Heart of the Swarm and Legacy of the Void.
+    Disabled: No vanilla restrictions.
+    Vanilla Items: Restrict units and upgrades to vanilla items.
+    Vanilla Units: Restrict units, morphs, mercenaries and buildings to vanilla ones. All applicable upgrades remain available.
+    Weapon/Armor upgrades and Nova Equipment are unaffected; use max_upgrade_level to control maximum level of upgrades.
     Locked Items may override these exclusions."""
     display_name = "Vanilla Items Only"
+    option_disabled = 0
+    option_vanilla_items = 1
+    option_vanilla_units = 2
+    default = option_disabled
+
+    # Preserve YAML values accepted by the former toggle
+    alias_false = alias_off = alias_no = alias_none = alias_null = alias_0 = option_disabled
+    alias_true = alias_on = alias_yes = alias_enabled = alias_1 = option_vanilla_items
 
 
 class ExcludeOverpoweredItems(Toggle):
@@ -2193,9 +2210,6 @@ def get_disabled_flags(world: 'SC2World') -> MissionFlag:
         (MissionFlag.Terran | MissionFlag.Zerg | MissionFlag.Protoss)
         ^ functools.reduce(lambda a, b: a | b, [race.get_mission_flag() for race in get_enabled_races(world)])
     )
-    # filter out no-build missions
-    if not world.options.shuffle_no_build.value:
-        excluded |= MissionFlag.NoBuild
     raceswap_option = world.options.enable_race_swap.value
     if raceswap_option == EnableRaceSwapVariants.option_disabled:
         excluded |= MissionFlag.RaceSwap
@@ -2240,9 +2254,35 @@ def get_excluded_missions(world: 'SC2World') -> set[SC2Mission]:
     for campaign in disabled_campaigns:
         excluded_missions = excluded_missions.union(campaign_mission_table[campaign])
 
+    # Limiting the number of no-build missions
+    excluded_missions = excluded_missions.union(get_excluded_no_build_missions(world, excluded_missions))
+
     # Exclusions for race_swap: pick_one are handled during mission order generation
 
     return excluded_missions
+
+
+def get_excluded_no_build_missions(world: 'SC2World', already_excluded: set[SC2Mission]) -> set[SC2Mission]:
+    """
+    Returns the no-build missions to drop so that at most `shuffle_no_build` no-build missions remain.
+    """
+    if world.options.mission_order.value == MissionOrder.option_vanilla:
+        return set()
+
+    if world.excluded_no_build_missions is not None:
+        return world.excluded_no_build_missions
+
+    keep_count = world.options.shuffle_no_build.value
+    candidates = sorted(
+        (mission for mission in SC2Mission if MissionFlag.NoBuild in mission.flags and mission not in already_excluded),
+        key=lambda mission: mission.id
+    )
+    excluded: set[SC2Mission] = set()
+    if keep_count < len(candidates):
+        kept = set(world.random.sample(candidates, keep_count))
+        excluded = set(candidates) - kept
+    world.excluded_no_build_missions = excluded
+    return excluded
 
 
 def is_mission_in_soa_presence(

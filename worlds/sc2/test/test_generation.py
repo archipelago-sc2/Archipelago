@@ -6,9 +6,9 @@ from .test_base import Sc2SetupTestBase
 
 from .. import (
     mission_groups, mission_tables, options, locations, SC2Mission, SC2Campaign, SC2Race, unreleased_items,
-    RequiredTactics,
+    RequiredTactics, create_and_flag_explicit_item_locks_and_excludes,
 )
-from ..item import item_groups, item_tables, item_names, item_mod_ids
+from ..item import ItemFilterFlags, item_groups, item_tables, item_names, item_mod_ids
 from .. import get_random_first_mission
 from ..options import (
     EnabledCampaigns, MissionOrder, ExcludeOverpoweredItems,
@@ -171,7 +171,7 @@ class TestItemFiltering(Sc2SetupTestBase):
             'enabled_campaigns': {
                 SC2Campaign.WOL.campaign_name,
             },
-            'shuffle_no_build': options.ShuffleNoBuild.option_false,
+            'shuffle_no_build': 0,
             'mission_order': options.MissionOrder.option_grid,
             'starter_unit': options.StarterUnit.option_any_starter_unit,
         }
@@ -298,6 +298,25 @@ class TestItemFiltering(Sc2SetupTestBase):
         world_items = [item.name for item in self.multiworld.itempool]
         for item_name in world_items:
             self.assertNotIn(item_name, protoss_units, f"Item '{item_name}' included when all protoss build missions are excluded")
+
+    def test_vanilla_units_only(self) -> None:
+        self.generate_world({
+            **self.ALL_CAMPAIGNS,
+            'vanilla_items_only': 'vanilla_units',
+            'maximum_campaign_size': MaximumCampaignSize.range_end,
+            'required_tactics': RequiredTactics.option_advanced,
+        })
+        pool = [item.name for item in self.multiworld.itempool]
+        for name in (item_names.SHOCK_DIVISION, item_names.SKIBIS_ANGELS, item_names.RAVAGER,
+                     item_names.BILE_LAUNCHER, item_names.MISTWING, item_names.PSI_SPIRE):
+            self.assertNotIn(name, pool)
+        available = [item.name for item in create_and_flag_explicit_item_locks_and_excludes(self.world)
+                     if ItemFilterFlags.UserExcluded not in item.flags]
+        for name in (item_names.SIEGE_TANK, item_names.WAR_PIGS, item_names.BANELING,
+                     item_names.PHOTON_CANNON, item_names.SIEGE_TANK_GRADUATING_RANGE):
+            self.assertIn(name, available)
+        upgrade = item_names.PROGRESSIVE_REGENERATIVE_BIO_STEEL
+        self.assertEqual(available.count(upgrade), item_tables.item_table[upgrade].quantity)
 
     def test_vanilla_items_only_excludes_terran_progressives(self) -> None:
         world_options = {
@@ -1192,7 +1211,7 @@ class TestItemFiltering(Sc2SetupTestBase):
             'mission_order': MissionOrder.option_grid,
             'maximum_campaign_size': MaximumCampaignSize.range_end,
             'exclude_overpowered_items': ExcludeOverpoweredItems.option_true,
-            'vanilla_items_only': VanillaItemsOnly.option_true,
+            'vanilla_items_only': VanillaItemsOnly.option_vanilla_items,
             'enable_race_swap': options.EnableRaceSwapVariants.option_shuffle_all,
             'selected_races': [SC2Race.TERRAN.get_title()],
         }
