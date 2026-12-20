@@ -112,6 +112,12 @@ class BalanceSettings:
             "doc": "Possible values: 'energy', 'cooldown'. 'cooldown' changes the Hive Queen's Creep Tumors to have no energy cost and build faster, but have a 15s cooldown."
         }
     )
+    deploy_pylon_cost: Literal["vanilla", "modded"] = field(
+        default="modded",
+        metadata={
+            "doc": "Possible values: 'vanilla', 'modded'. 'modded' lowers the energy cost of Deploy Pylon by 50 and cooldown by half. Warp In Reinforcements is unaffected."
+        }
+    )
 
 
 @dataclass(slots=True)

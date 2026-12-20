@@ -1020,6 +1020,7 @@ PSI_SPIRE_POWER_GRID_STABILIZER                         = "Power Grid Stabilizer
 PSI_SPIRE_ELECTROMAGNETIC_DISRUPTION                    = "Electromagnetic Disruption (Psi Spire)"
 LAUNCH_BAY_GRAVITON_CATAPULT                            = "Graviton Catapult (Launch Bay)"
 LAUNCH_BAY_FOCUSED_LENS                                 = "Focused Lens (Launch Bay)"
+SOA_DEPLOY_PYLON_BASELINE_COST                          = "Baseline Cost (Deploy Pylon)"
 
 # Protoss Nerfs
 COLOSSUS_EXTENDED_THERMAL_LANCE = "Extended Thermal Lance (Colossus)"
