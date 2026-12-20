@@ -878,7 +878,10 @@ class SC2Logic:
                 item_names.MEDIC_STABILIZER_MEDPACKS,
             ), self.player)
             or (self.advanced_tactics
-                and state.has(item_names.MARINE_LASER_TARGETING_SYSTEM, self.player)
+                and state.has_all((
+                    item_names.MARINE_LASER_TARGETING_SYSTEM,
+                    item_names.MARINE_U_238_SHELLS,
+                ), self.player)
             )
         )
 
