@@ -1465,6 +1465,9 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
     if balance_settings.hive_queen_creep_tumor_cost == 'energy':
         baseline_item_id = item_mod_ids.item_id_table[item_names.HIVE_QUEEN_BASELINE_CREEP_TUMOR_ENERGY_COST]
         accumulators[SC2Race.ZERG][baseline_item_id.item_type.flag_word] |= 1 << baseline_item_id.index
+    if balance_settings.deploy_pylon_cost == 'modded':
+        baseline_item_id = item_mod_ids.item_id_table[item_names.SOA_DEPLOY_PYLON_BASELINE_COST]
+        accumulators[SC2Race.PROTOSS][baseline_item_id.item_type.flag_word] |= 1 << baseline_item_id.index
 
     return accumulators
 

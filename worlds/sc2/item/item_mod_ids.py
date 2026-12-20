@@ -1101,6 +1101,7 @@ item_id_table = {
     item_names.LAUNCH_BAY_GRAVITON_CATAPULT:                     ItemModInfo(ProtossItemType.Item, 281),
     item_names.LAUNCH_BAY_FOCUSED_LENS:                          ItemModInfo(ProtossItemType.Item, 282),
     item_names.COLOSSUS_EXTENDED_THERMAL_LANCE:                  ItemModInfo(ProtossItemType.Item, 283),
+    item_names.SOA_DEPLOY_PYLON_BASELINE_COST:                   ItemModInfo(ProtossItemType.Item, 284),
     item_names.MOTHERSHIP_AIUR_BLACK_HOLE:                       ItemModInfo(ProtossItemType.Item, 285),
     item_names.MOTHERSHIP_PURIFIER_BLACK_HOLE:                   ItemModInfo(ProtossItemType.Item, 286),
 
