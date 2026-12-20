@@ -419,6 +419,7 @@ item_id_table = {
     item_names.ROYAL_MEDBOT_FIRST_CLASS_HEALTHCARE:           ItemModInfo(TerranItemType.Item, 330),
     item_names.WRAITH_BASELINE_COST:                          ItemModInfo(TerranItemType.Item, 331),
     item_names.WRAITH_BASELINE_ADDONLESS:                     ItemModInfo(TerranItemType.Item, 332),
+    item_names.PREDATOR_BASELINE_HEALTH:                      ItemModInfo(TerranItemType.Item, 333),
 
     item_names.PROGRESSIVE_FIRE_SUPPRESSION_SYSTEM:                ItemModInfo(TerranItemType.Progressive, 0),
     item_names.VULTURE_PROGRESSIVE_REPLENISHABLE_MAGAZINE:         ItemModInfo(TerranItemType.Progressive, 2),
@@ -728,6 +729,8 @@ item_id_table = {
     item_names.KERRIGAN_PRIMAL_FORM:                         ItemModInfo(ZergItemType.Item, 212),
     item_names.INFESTOR_CONSUME:                             ItemModInfo(ZergItemType.Item, 213),
     item_names.INFESTOR_NEURAL_PARASITE:                     ItemModInfo(ZergItemType.Item, 214),
+    item_names.SWARM_QUEEN_BASELINE_CREEP_TUMOR_ENERGY_COST: ItemModInfo(ZergItemType.Item, 215),
+    item_names.HIVE_QUEEN_BASELINE_CREEP_TUMOR_ENERGY_COST:  ItemModInfo(ZergItemType.Item, 216),
 
     item_names.INFESTED_SIEGE_TANK_PROGRESSIVE_AUTOMATED_MITOSIS: ItemModInfo(ZergItemType.Progressive, 0),
     item_names.INFESTED_DIAMONDBACK_PROGRESSIVE_FUNGAL_SNARE:     ItemModInfo(ZergItemType.Progressive, 2),
@@ -1098,6 +1101,7 @@ item_id_table = {
     item_names.LAUNCH_BAY_GRAVITON_CATAPULT:                     ItemModInfo(ProtossItemType.Item, 281),
     item_names.LAUNCH_BAY_FOCUSED_LENS:                          ItemModInfo(ProtossItemType.Item, 282),
     item_names.COLOSSUS_EXTENDED_THERMAL_LANCE:                  ItemModInfo(ProtossItemType.Item, 283),
+    item_names.SOA_DEPLOY_PYLON_BASELINE_COST:                   ItemModInfo(ProtossItemType.Item, 284),
 
     item_names.SOA_PROGRESSIVE_PROXY_PYLON: ItemModInfo(ProtossItemType.Progressive, 0),
     item_names.PROGRESSIVE_WARP_RELOCATE:   ItemModInfo(ProtossItemType.Progressive, 2),
