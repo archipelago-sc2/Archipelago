@@ -131,6 +131,8 @@ def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None
         pools.move_mission(SC2Mission.ENEMY_WITHIN_T, Difficulty.EASY, Difficulty.STARTER)
         pools.move_mission(SC2Mission.ENEMY_WITHIN_P, Difficulty.EASY, Difficulty.STARTER)
         pools.move_mission(SC2Mission.TEMPLAR_S_RETURN, Difficulty.MEDIUM, Difficulty.STARTER)
+    elif not war_council_nerfs and not (world.logic.story_hero_replacements & HeroFlag.ARTANIS):
+        pools.move_mission(SC2Mission.TEMPLAR_S_RETURN, Difficulty.MEDIUM, Difficulty.STARTER)
     if grant_story_tech == GrantStoryTech.option_grant:
         # Additional starter mission if player is granted story tech, or Nova only appears in no-builds
         pools.move_mission(SC2Mission.THE_ESCAPE, Difficulty.MEDIUM, Difficulty.STARTER)
@@ -145,8 +147,6 @@ def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None
         # fallback to Medium before Starter
         pools.move_mission(SC2Mission.THE_ESCAPE, Difficulty.MEDIUM, Difficulty.EASY)
         pools.move_mission(SC2Mission.IN_THE_ENEMY_S_SHADOW, Difficulty.MEDIUM, Difficulty.EASY)
-    if not war_council_nerfs or grant_story_tech == GrantStoryTech.option_grant:
-        pools.move_mission(SC2Mission.TEMPLAR_S_RETURN, Difficulty.MEDIUM, Difficulty.STARTER)
     if grant_story_tech == GrantStoryTech.option_grant and grant_story_levels:
         # The player has, all the stuff he needs, provided under these settings
         pools.move_mission(SC2Mission.SUPREME, Difficulty.MEDIUM, Difficulty.STARTER)

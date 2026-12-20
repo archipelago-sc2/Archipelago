@@ -867,6 +867,9 @@ def flag_hero_tech(
             heroes = world.hero_presence.get(mission_data, HeroFlag.NONE)
             if mission_data in STORY_HEROES:
                 heroes = mission_heroes(mission_data, world.hero_presence, world.logic.story_hero_replacements)
+            # Custom layouts can force Templar's Return into a starting slot.
+            if depth == 0 and mission_data == SC2Mission.TEMPLAR_S_RETURN and heroes & HeroFlag.ARTANIS:
+                world.logic.grant_hero_items.add(mission_data)
             # Grant hero items if the HeroStartTech flag is set and the mission is in the first 3
             if (
                 depth == 0

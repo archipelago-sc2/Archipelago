@@ -1108,6 +1108,38 @@ class TestItemFiltering(Sc2SetupTestBase):
                 self.assertEqual(SC2Mission.GHOST_OF_A_CHANCE.id in slot["grant_hero_items"], bool(expected & 2))
                 self.assertEqual(SC2Mission.TEMPLAR_S_RETURN.id in slot["grant_hero_items"], bool(expected & 4))
 
+    def test_templars_return_starting_tech(self) -> None:
+        from ..regions import adjust_mission_pools, Difficulty, SC2MOGenMissionPools
+
+        mission = SC2Mission.TEMPLAR_S_RETURN
+        order = [mission, SC2Mission.LIBERATION_DAY, SC2Mission.THE_ESCAPE,
+                 SC2Mission.SUPREME, SC2Mission.RENDEZVOUS]
+        for mode, tech, starter, granted in [
+            ("off", "no_grant", True, False),
+            ("on", "no_grant", False, True),
+            ("on", "grant", True, True),
+        ]:
+            with self.subTest(mode=mode, tech=tech):
+                self.seed = 0
+                self.generate_world({
+                    **self.ALL_CAMPAIGNS,
+                    "mission_order": MissionOrder.option_custom,
+                    "story_hero_replacements": mode,
+                    "grant_story_tech": tech,
+                    "war_council_nerfs": False,
+                    "required_tactics": RequiredTactics.option_basic,
+                    "custom_mission_order": {"test": {
+                        "type": "column", "size": len(order),
+                        "missions": [{"index": i, "mission_pool": [m.mission_name]} for i, m in enumerate(order)],
+                    }},
+                })
+                pools = SC2MOGenMissionPools(False)
+                adjust_mission_pools(self.world, pools)
+                self.assertEqual(mission.id in pools.difficulty_pools[Difficulty.STARTER], starter)
+                self.assertEqual(mission.id in self.world.fill_slot_data()["grant_hero_items"], granted)
+                self.fill_after_generation()
+                self.assertTrue(self.multiworld.can_beat_game())
+
     def test_story_hero_auto_nova(self) -> None:
         self.generate_world({
             **self.TERRAN_CAMPAIGNS,

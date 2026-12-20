@@ -402,22 +402,33 @@ class StarcraftClientProcessor(ClientCommandProcessor):
 
     @mark_raw
     def _cmd_story_hero_replacements(self, args: str = "") -> None:
-        """Select vanilla, nova, artanis, both or reset for future launches. Does not change seed logic or items."""
+        """Show current story hero replacements or select vanilla, nova, artanis or reset to the seed setting."""
         choices = {
             "vanilla": HeroFlag.NONE,
             "nova": HeroFlag.NOVA,
             "artanis": HeroFlag.ARTANIS,
-            "both": HeroFlag.NOVA | HeroFlag.ARTANIS,
             "reset": self.ctx.base_story_hero_replacements,
         }
         key = args.strip().casefold()
         if key:
             if key not in choices:
-                self.output("Usage: /story_hero_replacements vanilla|nova|artanis|both|reset")
+                self.output(
+                    f"Invalid story hero replacement {args.strip()!r}. Choose vanilla, nova, or artanis, "
+                    "or use reset to restore the seed setting."
+                )
                 return
             self.ctx.story_hero_replacements = choices[key]
-        active = next((name for name, flags in choices.items() if flags == self.ctx.story_hero_replacements), "unknown")
-        self.output(f"Story hero replacements for subsequent launches: {active}. Seed logic and items are unchanged.")
+        active = self.ctx.story_hero_replacements
+        names = []
+        if active & HeroFlag.NOVA:
+            names.append("Nova")
+        if active & HeroFlag.ARTANIS:
+            names.append("Artanis")
+        setting = " and ".join(names) or "vanilla"
+        if key:
+            self.output(f"Story hero replacements set to {setting}.")
+        else:
+            self.output(f"Current story hero replacements: {setting}.")
 
     @mark_raw
     def _cmd_load_settings(self, args: str = "") -> None:
