@@ -399,6 +399,7 @@ class SC2Manager(GameManager):
         MISSION_BUTTON_HEIGHT = dp(max(self.ctx.settings.client.mission_button_height_pixels, 15))
         MISSION_BUTTON_PADDING = dp(max(self.ctx.settings.client.mission_button_spacing_pixels, 0))
         NO_PADDING = (0, 0, 0, 0,)
+        LABEL_PADDING_HEIGHT = 7
         LABEL_HEIGHT = 25
         button_colours = {
             SC2Race.TERRAN: convert_button_colour(self.ctx.settings.client.terran_button_colour),
@@ -408,13 +409,17 @@ class SC2Manager(GameManager):
         for campaign_idx, campaign in enumerate(self.ctx.custom_mission_order):
             longest_column = max(len(col) for layout in campaign.layouts for col in layout.missions)
             campaign_layout_height = (
-                2 * LABEL_HEIGHT
+                LABEL_PADDING_HEIGHT
+                + 2 * LABEL_HEIGHT
                 + longest_column * (MISSION_BUTTON_HEIGHT + MISSION_BUTTON_PADDING) - MISSION_BUTTON_PADDING
             )
             multi_campaign_layout_height += campaign_layout_height
             campaign_container = CampaignContainer(size_hint_y=None, height=campaign_layout_height)
             campaign_container.add_widget(
-                Label(text=campaign.name, size_hint_y=None, height=LABEL_HEIGHT, outline_width=1)
+                Label(
+                    text=campaign.name, size_hint_y=None, height=LABEL_HEIGHT, outline_width=1,
+                    padding=[0, LABEL_PADDING_HEIGHT, 0, 0],
+                )
             )
             campaign_content = CampaignContent(padding=NO_PADDING)
             for layout_idx, layout in enumerate(campaign.layouts):
