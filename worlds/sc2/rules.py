@@ -2452,10 +2452,10 @@ class SC2Logic:
             item_names.ARTANIS_RESURGENCE,
             *extra_defenses,
         )
-        required_aspects = 2 if self.advanced_tactics else 3
-        required_defenses = 2 if self.advanced_tactics else 3
+
+        required_defenses = 1 if self.advanced_tactics else 2
         return (
-            self.artanis_weapon_aspect_count(state) >= required_aspects
+            self.artanis_any_weapon_aspect(state)
             and state.has_any(area_damage, self.player)
             and state.count_from_list_unique(defenses, self.player) >= required_defenses
         )

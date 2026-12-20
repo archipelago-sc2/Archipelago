@@ -402,18 +402,19 @@ class StarcraftClientProcessor(ClientCommandProcessor):
 
     @mark_raw
     def _cmd_story_hero_replacements(self, args: str = "") -> None:
-        """Show current story hero replacements or select vanilla, nova, artanis or reset to the seed setting."""
+        """Show current story hero replacements or select vanilla, nova, artanis, both, or reset to the seed setting."""
         choices = {
             "vanilla": HeroFlag.NONE,
             "nova": HeroFlag.NOVA,
             "artanis": HeroFlag.ARTANIS,
+            "both": HeroFlag.NOVA | HeroFlag.ARTANIS,
             "reset": self.ctx.base_story_hero_replacements,
         }
         key = args.strip().casefold()
         if key:
             if key not in choices:
                 self.output(
-                    f"Invalid story hero replacement {args.strip()!r}. Choose vanilla, nova, or artanis, "
+                    f"Invalid story hero replacement {args.strip()!r}. Choose vanilla, nova, artanis, or both, "
                     "or use reset to restore the seed setting."
                 )
                 return
