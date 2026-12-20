@@ -1399,24 +1399,34 @@ class SC2Context(CommonContext):
         self.finished_game = False
         await super(SC2Context, self).disconnect(allow_autoreconnect=allow_autoreconnect)
 
+    def send_starter_cache(self, mission_id: int) -> None:
+        starter_cache_locations: list[int] = []
+        for objective_id in self.mission_id_to_location_ids[mission_id]:
+            location_id = get_location_id(mission_id, objective_id)
+            location_type = location_id_to_type(location_id)
+            if location_type == LocationType.STARTER_CACHE:
+                starter_cache_locations.append(location_id)
+        if starter_cache_locations:
+            async_start(self.send_msgs([{"cmd": "LocationChecks", "locations": starter_cache_locations}]))
+
     def play_mission(self, mission_id: int) -> bool:
         if self.missions_unlocked or is_mission_available(self, mission_id):
-            if self.mission_client and self.mission_client.check_game_running():
-                sc2_logger.info("Cannot start a mission while the game is still running")
+            if (
+                self.mission_client
+                and self.mission_client.check_game_running()
+                and not self.mission_client.check_mission_finished()
+            ):
+                sc2_logger.info("Cannot start a mission while a mission is still in progress")
                 return False
-            mission_client = game_client.launch_game_client(self, mission_id)
-            if isinstance(mission_client, Error):
-                sc2_logger.error(mission_client.message)
-                return False
-            self.mission_client = mission_client
-            starter_cache_locations: list[int] = []
-            for objective_id in self.mission_id_to_location_ids[mission_id]:
-                location_id = get_location_id(mission_id, objective_id)
-                location_type = location_id_to_type(location_id)
-                if location_type == LocationType.STARTER_CACHE:
-                    starter_cache_locations.append(location_id)
-            if starter_cache_locations:
-                async_start(self.send_msgs([{"cmd": "LocationChecks", "locations": starter_cache_locations}]))
+            if not (self.mission_client and self.mission_client.check_game_running()):
+                mission_client = game_client.launch_game_client(self, mission_id)
+                if isinstance(mission_client, Error):
+                    sc2_logger.error(mission_client.message)
+                    return False
+                self.mission_client = mission_client
+            elif self.mission_client.check_mission_finished():
+                self.mission_client.launch_mission_from_client(mission_id)
+            self.send_starter_cache(mission_id)
             return True
         else:
             sc2_logger.info(f"{lookup_id_to_mission[mission_id].mission_name} is not currently unlocked.")
@@ -1461,6 +1471,11 @@ class SC2Context(CommonContext):
     def is_mission_completed(self, mission_id: int) -> bool:
         return get_location_id(mission_id, 0) in self.checked_locations
 
+    def get_unfinished_missions(self) -> tuple[list [int], set[int], set[int]]:
+        mission_info = calc_unfinished_nodes(self)
+        unfinished_missions = mission_info.unfinished_missions
+        uncompleted_missions = {mission for mission in unfinished_missions if not self.is_mission_completed(mission)}
+        return mission_info.available_missions, unfinished_missions, uncompleted_missions
 
     async def trade_acquire_storage(self, keep_trying: bool = False) -> dict | None:
         # This function was largely taken from the Pokemon Emerald client
@@ -1715,6 +1730,33 @@ async def main(arguments: Sequence[str] | None):
     await ctx.exit_event.wait()
 
     await ctx.shutdown()
+
+
+@dataclass(slots=True)
+class MissionAvailabilityInfo:
+    available_missions: set[int]
+    available_layouts: dict[int, list[int]]
+    available_campaigns: list[int]
+    unfinished_missions: set[int]
+
+
+def calc_unfinished_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
+    unfinished_missions: set[int] = set()
+
+    available_missions, available_layouts, available_campaigns = calc_available_nodes(ctx)
+
+    for mission_id in available_missions:
+        objectives = set(ctx.locations_for_mission_id(mission_id))
+        if objectives:
+            objectives_completed = ctx.checked_locations & objectives
+            if len(objectives_completed) < len(objectives):
+                unfinished_missions.add(mission_id)
+    return MissionAvailabilityInfo(
+        set(available_missions),
+        available_layouts,
+        available_campaigns,
+        unfinished_missions,
+    )
 
 
 def is_mission_available(ctx: SC2Context, mission_id_to_check: int) -> bool:
