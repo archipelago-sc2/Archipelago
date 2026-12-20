@@ -121,6 +121,8 @@ def get_excluded_missions(world: 'SC2World') -> set[SC2Mission]:
     # Limiting the number of no-build missions
     excluded_missions = excluded_missions.union(get_excluded_no_build_missions(world, excluded_missions))
 
+    # Exclusions for race_swap: pick_one are handled during mission order generation
+
     return excluded_missions
 
 
