@@ -24,7 +24,7 @@ from .mission_tables import (
 from . import locations
 from .mission_groups import mission_groups, MissionGroupNames
 from .mission_order.options import CustomMissionOrder
-from .tables import HeroOptions, StabilityOptions, mutators
+from .tables import HeroFlag, HeroOptions, StabilityOptions, mutators
 
 if TYPE_CHECKING:
     from worlds.AutoWorld import World
@@ -1129,20 +1129,34 @@ class GrantStoryLevels(Choice):
     option_minimum = 2
     default = option_minimum
 
-class StoryHeroReplacements(OptionSet):
+
+class StoryHeroReplacements(Choice):
     """
-    Replace campaign heroes with their customizable Archipelago versions.
-    Nova applies to Ghost of a Chance. Artanis applies to The Infinite Cycle and
-    the final section of Templar's Return. Leave empty to keep the original heroes.
-    Nova Auto and Artanis Auto only replace a hero who appears elsewhere in the
-    generated mission order. Explicit selections take priority over Auto.
+    Choose which versions of Nova and Artanis appear in no-build story missions.
+    Nova appears in Ghost of a Chance. Artanis appears in The Infinite Cycle
+    and the final section of Templar's Return.
+
+    Off: Keep both original campaign heroes.
+    On: Use both Archipelago heroes regardless of Enabled Heroes.
+    Auto: Use the Archipelago version of each hero listed in Enabled Heroes.
     """
     display_name = "Story Hero Replacements"
-    valid_keys = {"Nova", "Artanis", "Nova Auto", "Artanis Auto"}
-    default = frozenset()
+    option_off = 0
+    option_on = 1
+    option_auto = 2
+    default = option_off
 
-    def verify(self, world: Type['World'], player_name: str, plando_options: PlandoOptions) -> None:
-        standardize_option_set_keys(self, self.valid_keys)
+    def resolve(self, enabled_heroes: set[str]) -> HeroFlag:
+        if self.value == self.option_off:
+            return HeroFlag.NONE
+        if self.value == self.option_on:
+            return HeroFlag.NOVA | HeroFlag.ARTANIS
+        result = HeroFlag.NONE
+        if HeroOptions.NOVA in enabled_heroes:
+            result |= HeroFlag.NOVA
+        if HeroOptions.ARTANIS in enabled_heroes:
+            result |= HeroFlag.ARTANIS
+        return result
 
 
 class EnabledHeroes(OptionSet):

@@ -1081,16 +1081,20 @@ class TestItemFiltering(Sc2SetupTestBase):
         self.assertDictEqual(expected_result, upgrade_item_counts)
 
     def test_story_hero_replacements(self) -> None:
-        for selected, expected in [
-            (set(), 0), ({"nova"}, 2), ({"Artanis"}, 4), ({"Nova", "Artanis"}, 6),
-            ({"Nova Auto", "Artanis Auto"}, 0),
+        for mode, heroes, expected in [
+            ("off", {"Nova", "Artanis"}, 0),
+            ("on", set(), 6),
+            ("auto", {"Kerrigan"}, 0),
+            ("auto", {"Nova"}, 2),
+            ("auto", {"Artanis"}, 4),
+            ("auto", {"Nova", "Artanis"}, 6),
         ]:
-            with self.subTest(selected=selected):
+            with self.subTest(mode=mode, heroes=heroes):
                 self.generate_world({
                     **self.ALL_CAMPAIGNS,
                     "mission_order": MissionOrder.option_custom,
-                    "enabled_heroes": set(),
-                    "story_hero_replacements": selected,
+                    "enabled_heroes": heroes,
+                    "story_hero_replacements": mode,
                     "grant_story_tech": options.GrantStoryTech.option_grant,
                     "custom_mission_order": {"test": {
                         "type": "column", "size": 3,
@@ -1108,7 +1112,7 @@ class TestItemFiltering(Sc2SetupTestBase):
         self.generate_world({
             **self.TERRAN_CAMPAIGNS,
             "mission_order": MissionOrder.option_custom,
-            "story_hero_replacements": {"Nova Auto", "Artanis Auto"},
+            "story_hero_replacements": "auto",
             "grant_story_tech": options.GrantStoryTech.option_no_grant,
             "custom_mission_order": {"test": {
                 "type": "column", "size": 3,

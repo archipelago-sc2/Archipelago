@@ -14,6 +14,7 @@ from .options import (
     TwoStartPositions, KeyMode, EnableMissionRaceBalancing, EnableRaceSwapVariants,
     WarCouncilNerfs, GrantStoryTech
 )
+from .tables import HeroFlag
 from .mission_order.options import CustomMissionOrder
 from .mission_order.mission_order import SC2MissionOrder
 from .mission_order.nodes import SC2MOGenMissionOrder
@@ -112,8 +113,8 @@ def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None
     if enabled_campaigns == {SC2Campaign.PROPHECY}:
         pools.move_mission(SC2Mission.A_SINISTER_TURN, Difficulty.MEDIUM, Difficulty.EASY)
 
-    if (grant_story_tech != GrantStoryTech.option_grant
-            and world.options.story_hero_replacements.value & {"Nova", "Nova Auto"}):
+    assert world.logic is not None
+    if grant_story_tech != GrantStoryTech.option_grant and world.logic.story_hero_replacements & HeroFlag.NOVA:
         pools.move_mission(SC2Mission.GHOST_OF_A_CHANCE, Difficulty.STARTER, Difficulty.MEDIUM)
 
     # Cement Prophecy's mission order if it is the only campaign

@@ -105,7 +105,7 @@ class SC2Logic:
 
         # Conditionally changed by the world after finalizing missions
         self.hero_presence: dict[SC2Mission, HeroFlag] = {}
-        self.story_hero_replacements = HeroFlag.NONE
+        self.story_hero_replacements = world.options.story_hero_replacements.resolve(world.options.enabled_heroes.value)
         self.grant_hero_items: set[SC2Mission] = set()
         """Tracks missions for which the client will automatically add items up to basic hero competency"""
 
@@ -2452,7 +2452,7 @@ class SC2Logic:
             item_names.ARTANIS_RESURGENCE,
             *extra_defenses,
         )
-        required_aspects = 1 if self.advanced_tactics else 2
+        required_aspects = 2 if self.advanced_tactics else 3
         required_defenses = 2 if self.advanced_tactics else 3
         return (
             self.artanis_weapon_aspect_count(state) >= required_aspects

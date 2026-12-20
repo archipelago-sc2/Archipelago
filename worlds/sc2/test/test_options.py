@@ -26,20 +26,14 @@ class TestOptions(unittest.TestCase):
                 processor("/story_hero_replacements " + command)
                 self.assertEqual(context.story_hero_replacements, expected)
 
-    def test_story_hero_auto_ignores_generic_placement_in_scripted_missions(self) -> None:
-        from ..mission_order.generation import resolve_story_heroes
-
-        selected = {"Nova Auto", "Artanis Auto"}
-        presence = {
-            SC2Mission.TEMPLAR_S_RETURN: HeroFlag.ARTANIS,
-            SC2Mission.GHOST_OF_A_CHANCE: HeroFlag.NOVA,
-        }
-        self.assertEqual(resolve_story_heroes(selected, presence), HeroFlag.NONE)
-        presence[SC2Mission.THE_ESCAPE] = HeroFlag.NONE  # Scripted Nova
-        presence[SC2Mission.FLASHPOINT] = HeroFlag.ARTANIS
-        self.assertEqual(resolve_story_heroes(selected, presence), HeroFlag.NOVA | HeroFlag.ARTANIS)
-        self.assertEqual(resolve_story_heroes({"Artanis", "Artanis Auto"}, {}), HeroFlag.ARTANIS)
-
+    def test_story_hero_choices(self) -> None:
+        choice = options.StoryHeroReplacements
+        self.assertEqual(choice.default, choice.option_off)
+        for value, expected in [
+            ("off", choice.option_off), (False, choice.option_off),
+            ("on", choice.option_on), (True, choice.option_on), ("auto", choice.option_auto),
+        ]:
+            self.assertEqual(choice.from_any(value).value, expected)
 
     def test_unpack_hero_presence_mission_overrides_campaign_regardless_of_order(self) -> None:
         context = SC2Context.__new__(SC2Context)

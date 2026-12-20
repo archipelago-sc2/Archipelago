@@ -666,18 +666,6 @@ def mission_heroes(mission: SC2Mission, presence: dict[SC2Mission, HeroFlag],
     return heroes
 
 
-def resolve_story_heroes(selected: set[str], presence: dict[SC2Mission, HeroFlag]) -> HeroFlag:
-    # Resolve Auto before applying replacements so a story mission cannot enable itself.
-    elsewhere = HeroFlag.NONE
-    for mission in presence:
-        elsewhere |= mission_heroes(mission, presence)
-    result = HeroFlag.NONE
-    for name, flag in ((HeroOptions.NOVA, HeroFlag.NOVA), (HeroOptions.ARTANIS, HeroFlag.ARTANIS)):
-        if name in selected or (f"{name} Auto" in selected and flag & elsewhere):
-            result |= flag
-    return result
-
-
 def initialize_hero_presence(world: 'SC2World', mission_order: SC2MOGenMissionOrder) -> None:
     campaign_hero_presence = _calculate_hero_presence(
         world.options.hero_presence.value,
@@ -712,9 +700,6 @@ def initialize_hero_presence(world: 'SC2World', mission_order: SC2MOGenMissionOr
     )
     assert world.logic
     world.logic.hero_presence = world.hero_presence
-    world.logic.story_hero_replacements = resolve_story_heroes(
-        world.options.story_hero_replacements.value, world.hero_presence
-    )
 
 
 def _calculate_hero_presence(presence: int, heroes: set[str]) -> dict[SC2Campaign, dict[SC2Race, HeroFlag]]:
