@@ -152,6 +152,8 @@ Based off the melee HotS unit
 #### Wraith
 * Displacement Field -- vanilla WoL upgrade
 * Tomahawk Power Cells -- level 1 is a vanilla WoL upgrade; level 2 extends general NCO-level permacloak
+* Baseline Cost -- sets the baseline cost to match brood war; RE cost now matches co-op Swann
+* Baseline addon-less -- removes the tech lab requirement to match how sc1 didn't require a control tower
 
 #### Banshee
 * Cross-Spectrium Dampeners -- level 1: vanilla WoL upgrade; level 2: vanilla NCO technology
@@ -228,8 +230,12 @@ Based off the co-op Swann building: Devastator Turret / Blaster Billy
 * Swarmling Strain -- based off HotS evolution strain
 
 #### Swarm Queen
+* Baseline Creep Tumor Energy Cost -- a slightly buffed-for-campaign version of melee creep tumor
+* Wild Mutation -- buff taken from vanilla Kerrigan ability; original concept made to replace spawn larva item slot
+
 #### Hive Queen
 Based off the melee Queen
+* Baseline Creep Tumor Energy Cost -- a slightly buffed-for-campaign version of melee creep tumor
 
 #### Roach
 * Adaptive Plating -- based off HotS evo-chamber choices
@@ -278,7 +284,7 @@ Based off the brood war unit and co-op Zagara unit; also appears for the enemy i
 Based off the co-op Stukov unit; also from brood war
 
 #### Defiler
-Based off the brood war; also appears for the enemy in NCO 2
+Based off the brood war unit; also appears for the enemy in NCO 2
 
 ### Morphs
 #### Baneling

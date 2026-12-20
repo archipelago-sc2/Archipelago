@@ -94,6 +94,18 @@ class BalanceSettings:
             "doc": "Possible values: 'vanilla', 'modded'. 'modded' changes the Wraith to no longer require a tech lab.",
         }
     )
+    swarm_queen_creep_tumor_cost: Literal["energy", "cooldown"] = field(
+        default="cooldown",
+        metadata={
+            "doc": "Possible values: 'energy', 'cooldown'. 'energy' changes the Swarm Queen's Creep Tumors to cost 15 energy and build slower."
+        }
+    )
+    hive_queen_creep_tumor_cost: Literal["energy", "cooldown"] = field(
+        default="energy",
+        metadata={
+            "doc": "Possible values: 'energy', 'cooldown'. 'cooldown' changes the Hive Queen's Creep Tumors to have no energy cost and build faster, but have a 15s cooldown."
+        }
+    )
 
 
 @dataclass(slots=True)
