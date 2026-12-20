@@ -53,6 +53,9 @@ class ClientSettings:
     mission_locked_text_colour: st.IColour = st.IColour(0xa9, 0xa9, 0xa9)
     mission_final_text_colour: st.IColour = st.IColour(0xff, 0xbc, 0x95)
     mission_final_locked_text_colour: st.IColour = st.IColour(0xc0, 0x86, 0x55)
+    mission_button_text_outline: int = 1
+    mission_button_height_pixels: int = 50
+    mission_button_spacing_pixels: int = 6
 
 
 @dataclass(slots=True)

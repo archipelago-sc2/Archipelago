@@ -43,6 +43,14 @@ from .apclient import setting_types
 logger = logging.getLogger("Starcraft2")
 
 
+def clamp(value: int, min_value: int, max_value: int) -> int:
+    if value < min_value:
+        return min_value
+    if value > max_value:
+        return max_value
+    return value
+
+
 def convert_button_colour(colour: setting_types.FColour) -> tuple[float, float, float]:
     baseline_colour = 0.345  # the button graphic is grey, with this value in each color channel
     return colour.r / baseline_colour, colour.g / baseline_colour, colour.b / baseline_colour
@@ -95,19 +103,19 @@ class MultiCampaignLayout(GridLayout):
 class DownloadDataWarningMessage(Label):
     pass
 
-class CampaignLayout(GridLayout):
+class CampaignContainer(GridLayout):
     pass
 
-class RegionLayout(GridLayout):
+class LayoutContainer(GridLayout):
     pass
 
-class ColumnLayout(GridLayout):
+class LayoutContent(GridLayout):
     pass
 
-class MissionLayout(GridLayout):
+class CampaignContent(GridLayout):
     pass
 
-class MissionCategory(GridLayout):
+class ColumnContent(GridLayout):
     pass
 
 class MissionSearchInput(TextInput):
@@ -182,9 +190,9 @@ class ButtonArena:
     def __init__(self) -> None:
         self.buttons: list[MissionButton] = []
         self.allocated = 0
-        self.parents: dict[int, MissionCategory] = {}
+        self.parents: dict[int, ColumnContent] = {}
 
-    def allocate(self, parent: MissionCategory) -> MissionButton:
+    def allocate(self, parent: ColumnContent) -> MissionButton:
         if self.allocated >= len(self.buttons):
             self.create()
         result = self.buttons[self.allocated]
@@ -396,9 +404,12 @@ class SC2Manager(GameManager):
                 if hint['finding_player'] == self.ctx.slot and not hint['found']:
                     self.hints_to_highlight.append(hint['location'])
 
-        MISSION_BUTTON_HEIGHT = 50
-        MISSION_BUTTON_PADDING = 6
-
+        MISSION_BUTTON_HEIGHT = dp(clamp(self.ctx.settings.client.mission_button_height_pixels, 15, 1000))
+        MISSION_BUTTON_PADDING = dp(clamp(self.ctx.settings.client.mission_button_spacing_pixels, 0, 200))
+        MISSION_BUTTON_OUTLINE = clamp(self.ctx.settings.client.mission_button_text_outline, 0, 5)
+        NO_PADDING = (0, 0, 0, 0,)
+        LABEL_PADDING_HEIGHT = 7
+        LABEL_HEIGHT = 25
         button_colours = {
             SC2Race.TERRAN: convert_button_colour(self.ctx.settings.client.terran_button_colour),
             SC2Race.ZERG: convert_button_colour(self.ctx.settings.client.zerg_button_colour),
@@ -406,24 +417,31 @@ class SC2Manager(GameManager):
         }
         for campaign_idx, campaign in enumerate(self.ctx.custom_mission_order):
             longest_column = max(len(col) for layout in campaign.layouts for col in layout.missions)
-            if longest_column == 1:
-                campaign_layout_height = 115
-            else:
-                campaign_layout_height = (longest_column + 2) * (MISSION_BUTTON_HEIGHT + MISSION_BUTTON_PADDING)
-            multi_campaign_layout_height += campaign_layout_height
-            campaign_layout = CampaignLayout(size_hint_y=None, height=campaign_layout_height)
-            campaign_layout.add_widget(
-                Label(text=campaign.name, size_hint_y=None, height=25, outline_width=1)
+            campaign_layout_height = (
+                LABEL_PADDING_HEIGHT
+                + 2 * LABEL_HEIGHT
+                + longest_column * (MISSION_BUTTON_HEIGHT + MISSION_BUTTON_PADDING) - MISSION_BUTTON_PADDING
             )
-            mission_layout = MissionLayout(padding=[10,0,10,0])
+            multi_campaign_layout_height += campaign_layout_height
+            campaign_container = CampaignContainer(size_hint_y=None, height=campaign_layout_height)
+            campaign_container.add_widget(
+                Label(
+                    text=campaign.name, size_hint_y=None, height=LABEL_HEIGHT, outline_width=1,
+                    padding=[0, LABEL_PADDING_HEIGHT, 0, 0],
+                )
+            )
+            campaign_content = CampaignContent(padding=NO_PADDING)
             for layout_idx, layout in enumerate(campaign.layouts):
-                layout_panel = RegionLayout()
-                layout_panel.add_widget(
-                    Label(text=layout.name, size_hint_y=None, height=25, outline_width=1))
-                column_panel = ColumnLayout()
+                layout_container = LayoutContainer(padding=NO_PADDING)
+                layout_container.add_widget(
+                    Label(text=layout.name, size_hint_y=None, height=LABEL_HEIGHT, outline_width=1))
+                layout_content = LayoutContent(padding=NO_PADDING)
 
                 for column in layout.missions:
-                    category_panel = MissionCategory(padding=[3,MISSION_BUTTON_PADDING,3,MISSION_BUTTON_PADDING])
+                    column_content = ColumnContent(
+                        padding=[MISSION_BUTTON_PADDING/2, 0],
+                        spacing=[0, MISSION_BUTTON_PADDING],
+                    )
 
                     for mission_data in column:
                         mission_id = mission_data.mission_id
@@ -431,7 +449,7 @@ class SC2Manager(GameManager):
                         # Empty mission slots
                         if mission_id == -1:
                             column_spacer = Label(text='', size_hint_y=None, height=MISSION_BUTTON_HEIGHT)
-                            category_panel.add_widget(column_spacer)
+                            column_content.add_widget(column_spacer)
                             continue
 
                         mission = lookup_id_to_mission[mission_id]
@@ -450,9 +468,10 @@ class SC2Manager(GameManager):
                             remaining_count,
                         )
 
-                        mission_button = self.button_arena.allocate(category_panel)
+                        mission_button = self.button_arena.allocate(column_content)
                         mission_button.text = text
                         mission_button.size_hint_y = None
+                        mission_button.outline_width = MISSION_BUTTON_OUTLINE
                         mission_button.height = MISSION_BUTTON_HEIGHT
 
                         mission_button.mission_id = mission_id
@@ -501,14 +520,14 @@ class SC2Manager(GameManager):
                             mission_button.is_dimmed = True
                         mission_button.bind(on_press=self.mission_callback)
                         self.mission_buttons.append(mission_button)
-                        category_panel.add_widget(mission_button)
+                        column_content.add_widget(mission_button)
 
                     # layout_panel.add_widget(Label(text=""))
-                    column_panel.add_widget(category_panel)
-                layout_panel.add_widget(column_panel)
-                mission_layout.add_widget(layout_panel)
-            campaign_layout.add_widget(mission_layout)
-            self.campaign_panel.add_widget(campaign_layout)
+                    layout_content.add_widget(column_content)
+                layout_container.add_widget(layout_content)
+                campaign_content.add_widget(layout_container)
+            campaign_container.add_widget(campaign_content)
+            self.campaign_panel.add_widget(campaign_container)
         self.campaign_panel.height = multi_campaign_layout_height
 
         # For some reason the AP HoverBehavior won't send an enter event if a button spawns under the cursor,
