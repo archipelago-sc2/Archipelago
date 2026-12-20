@@ -94,6 +94,12 @@ class BalanceSettings:
             "doc": "Possible values: 'vanilla', 'modded'. 'modded' changes the Wraith to no longer require a tech lab.",
         }
     )
+    predator_health: Literal["vanilla", "modded"] = field(
+        default="modded",
+        metadata={
+            "doc": "Possible values: 'vanilla', 'modded'. 'modded' increases Predator baseline health by 60.",
+        }
+    )
     swarm_queen_creep_tumor_cost: Literal["energy", "cooldown"] = field(
         default="cooldown",
         metadata={

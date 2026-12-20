@@ -419,6 +419,7 @@ item_id_table = {
     item_names.ROYAL_MEDBOT_FIRST_CLASS_HEALTHCARE:           ItemModInfo(TerranItemType.Item, 330),
     item_names.WRAITH_BASELINE_COST:                          ItemModInfo(TerranItemType.Item, 331),
     item_names.WRAITH_BASELINE_ADDONLESS:                     ItemModInfo(TerranItemType.Item, 332),
+    item_names.PREDATOR_BASELINE_HEALTH:                      ItemModInfo(TerranItemType.Item, 333),
 
     item_names.PROGRESSIVE_FIRE_SUPPRESSION_SYSTEM:                ItemModInfo(TerranItemType.Progressive, 0),
     item_names.VULTURE_PROGRESSIVE_REPLENISHABLE_MAGAZINE:         ItemModInfo(TerranItemType.Progressive, 2),
