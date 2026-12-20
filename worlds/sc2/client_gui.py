@@ -43,6 +43,14 @@ from .apclient import setting_types
 logger = logging.getLogger("Starcraft2")
 
 
+def clamp(value: int, min_value: int, max_value: int) -> int:
+    if value < min_value:
+        return min_value
+    if value > max_value:
+        return max_value
+    return value
+
+
 def convert_button_colour(colour: setting_types.FColour) -> tuple[float, float, float]:
     baseline_colour = 0.345  # the button graphic is grey, with this value in each color channel
     return colour.r / baseline_colour, colour.g / baseline_colour, colour.b / baseline_colour
@@ -396,8 +404,9 @@ class SC2Manager(GameManager):
                 if hint['finding_player'] == self.ctx.slot and not hint['found']:
                     self.hints_to_highlight.append(hint['location'])
 
-        MISSION_BUTTON_HEIGHT = dp(max(self.ctx.settings.client.mission_button_height_pixels, 15))
-        MISSION_BUTTON_PADDING = dp(max(self.ctx.settings.client.mission_button_spacing_pixels, 0))
+        MISSION_BUTTON_HEIGHT = dp(clamp(self.ctx.settings.client.mission_button_height_pixels, 15, 1000))
+        MISSION_BUTTON_PADDING = dp(clamp(self.ctx.settings.client.mission_button_spacing_pixels, 0, 200))
+        MISSION_BUTTON_OUTLINE = clamp(self.ctx.settings.client.mission_button_text_outline, 0, 5)
         NO_PADDING = (0, 0, 0, 0,)
         LABEL_PADDING_HEIGHT = 7
         LABEL_HEIGHT = 25
@@ -462,6 +471,7 @@ class SC2Manager(GameManager):
                         mission_button = self.button_arena.allocate(column_content)
                         mission_button.text = text
                         mission_button.size_hint_y = None
+                        mission_button.outline_width = MISSION_BUTTON_OUTLINE
                         mission_button.height = MISSION_BUTTON_HEIGHT
 
                         mission_button.mission_id = mission_id
