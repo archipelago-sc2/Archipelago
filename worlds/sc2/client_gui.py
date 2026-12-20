@@ -25,7 +25,12 @@ from kivymd.uix.tooltip import MDTooltip
 from kivy.uix.scrollview import ScrollView
 from kivy.properties import StringProperty, BooleanProperty, NumericProperty
 
-from .client import SC2Context, calc_available_nodes, is_mission_available, compute_received_items, STARCRAFT2
+from .client import (
+    SC2Context, MissionAvailabilityInfo, 
+    calc_unfinished_nodes, calc_available_nodes,
+    is_mission_available, compute_received_items,
+    STARCRAFT2,
+)
 from .item.item_descriptions import item_descriptions
 from .item.item_annotations import ITEM_NAME_ANNOTATIONS
 from .mission_order.entry_rules import RuleData, SubRuleRuleData, ItemRuleData
@@ -112,33 +117,6 @@ class MissionCategory(GridLayout):
 
 class MissionSearchInput(TextInput):
     pass
-
-
-@dataclass(slots=True)
-class MissionAvailabilityInfo:
-    available_missions: set[int]
-    available_layouts: dict[int, list[int]]
-    available_campaigns: list[int]
-    unfinished_missions: set[int]
-
-
-def calc_unfinished_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
-    unfinished_missions: set[int] = set()
-
-    available_missions, available_layouts, available_campaigns = calc_available_nodes(ctx)
-
-    for mission_id in available_missions:
-        objectives = set(ctx.locations_for_mission_id(mission_id))
-        if objectives:
-            objectives_completed = ctx.checked_locations & objectives
-            if len(objectives_completed) < len(objectives):
-                unfinished_missions.add(mission_id)
-    return MissionAvailabilityInfo(
-        set(available_missions),
-        available_layouts,
-        available_campaigns,
-        unfinished_missions,
-    )
 
 
 class SC2JSONtoKivyParser(KivyJSONtoTextParser):

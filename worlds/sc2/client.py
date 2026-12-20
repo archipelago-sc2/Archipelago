@@ -1472,9 +1472,10 @@ class SC2Context(CommonContext):
         return get_location_id(mission_id, 0) in self.checked_locations
 
     def get_unfinished_missions(self) -> tuple[list [int], set[int], set[int]]:
-        available_missions, available_layouts, available_campaigns, unfinished_missions = calc_unfinished_nodes(self)
+        mission_info = calc_unfinished_nodes(self)
+        unfinished_missions = mission_info.unfinished_missions
         uncompleted_missions = {mission for mission in unfinished_missions if not self.is_mission_completed(mission)}
-        return available_missions, unfinished_missions, uncompleted_missions
+        return mission_info.available_missions, unfinished_missions, uncompleted_missions
 
     async def trade_acquire_storage(self, keep_trying: bool = False) -> dict | None:
         # This function was largely taken from the Pokemon Emerald client
@@ -1729,6 +1730,33 @@ async def main(arguments: Sequence[str] | None):
     await ctx.exit_event.wait()
 
     await ctx.shutdown()
+
+
+@dataclass(slots=True)
+class MissionAvailabilityInfo:
+    available_missions: set[int]
+    available_layouts: dict[int, list[int]]
+    available_campaigns: list[int]
+    unfinished_missions: set[int]
+
+
+def calc_unfinished_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
+    unfinished_missions: set[int] = set()
+
+    available_missions, available_layouts, available_campaigns = calc_available_nodes(ctx)
+
+    for mission_id in available_missions:
+        objectives = set(ctx.locations_for_mission_id(mission_id))
+        if objectives:
+            objectives_completed = ctx.checked_locations & objectives
+            if len(objectives_completed) < len(objectives):
+                unfinished_missions.add(mission_id)
+    return MissionAvailabilityInfo(
+        set(available_missions),
+        available_layouts,
+        available_campaigns,
+        unfinished_missions,
+    )
 
 
 def is_mission_available(ctx: SC2Context, mission_id_to_check: int) -> bool:
