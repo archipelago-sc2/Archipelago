@@ -95,19 +95,19 @@ class MultiCampaignLayout(GridLayout):
 class DownloadDataWarningMessage(Label):
     pass
 
-class CampaignLayout(GridLayout):
+class CampaignContainer(GridLayout):
     pass
 
-class RegionLayout(GridLayout):
+class LayoutContainer(GridLayout):
     pass
 
-class ColumnLayout(GridLayout):
+class LayoutContent(GridLayout):
     pass
 
-class MissionLayout(GridLayout):
+class CampaignContent(GridLayout):
     pass
 
-class MissionCategory(GridLayout):
+class ColumnContent(GridLayout):
     pass
 
 class MissionSearchInput(TextInput):
@@ -182,9 +182,9 @@ class ButtonArena:
     def __init__(self) -> None:
         self.buttons: list[MissionButton] = []
         self.allocated = 0
-        self.parents: dict[int, MissionCategory] = {}
+        self.parents: dict[int, ColumnContent] = {}
 
-    def allocate(self, parent: MissionCategory) -> MissionButton:
+    def allocate(self, parent: ColumnContent) -> MissionButton:
         if self.allocated >= len(self.buttons):
             self.create()
         result = self.buttons[self.allocated]
@@ -412,19 +412,19 @@ class SC2Manager(GameManager):
                 + longest_column * (MISSION_BUTTON_HEIGHT + MISSION_BUTTON_PADDING) - MISSION_BUTTON_PADDING
             )
             multi_campaign_layout_height += campaign_layout_height
-            campaign_container = CampaignLayout(size_hint_y=None, height=campaign_layout_height)
+            campaign_container = CampaignContainer(size_hint_y=None, height=campaign_layout_height)
             campaign_container.add_widget(
                 Label(text=campaign.name, size_hint_y=None, height=LABEL_HEIGHT, outline_width=1)
             )
-            campaign_content = MissionLayout(padding=NO_PADDING)
+            campaign_content = CampaignContent(padding=NO_PADDING)
             for layout_idx, layout in enumerate(campaign.layouts):
-                layout_container = RegionLayout(padding=NO_PADDING)
+                layout_container = LayoutContainer(padding=NO_PADDING)
                 layout_container.add_widget(
                     Label(text=layout.name, size_hint_y=None, height=LABEL_HEIGHT, outline_width=1))
-                layout_content = ColumnLayout(padding=NO_PADDING)
+                layout_content = LayoutContent(padding=NO_PADDING)
 
                 for column in layout.missions:
-                    column_content = MissionCategory(
+                    column_content = ColumnContent(
                         padding=[MISSION_BUTTON_PADDING/2, 0],
                         spacing=[0, MISSION_BUTTON_PADDING],
                     )
