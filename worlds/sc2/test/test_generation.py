@@ -302,7 +302,7 @@ class TestItemFiltering(Sc2SetupTestBase):
     def test_vanilla_units_only(self) -> None:
         self.generate_world({
             **self.ALL_CAMPAIGNS,
-            'vanilla_items_only': 'vanilla_units',
+            'vanilla_items_only': options.VanillaItemsOnly.option_vanilla_units,
             'maximum_campaign_size': MaximumCampaignSize.range_end,
             'required_tactics': RequiredTactics.option_advanced,
         })

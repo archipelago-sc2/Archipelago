@@ -100,7 +100,6 @@ class Starcraft2WebWorld(WebWorld):
     option_groups = option_groups
 
 
-
 class SC2World(World):
     """
     StarCraft II is a science fiction real-time strategy video game developed and published by Blizzard Entertainment.
@@ -137,6 +136,7 @@ class SC2World(World):
         self.mutator_trap_item_order: list [str] = []
         self.mutation_rate_order: list [str] = []
         self.remove_kerrigan_items = False
+        # Cache the shuffle_no_build exclusions. None means they have not been rolled yet.
         self.excluded_no_build_missions: set[SC2Mission] | None = None
 
     def create_item(self, name: str) -> StarcraftItem:
