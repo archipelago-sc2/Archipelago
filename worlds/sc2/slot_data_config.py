@@ -3,19 +3,21 @@ import uuid
 from typing import TYPE_CHECKING, TypedDict, NotRequired, Required, Any, Literal
 from . import options, mission_tables, tables, locations
 from .item import classification_to_name
-from ..AutoWorld import AutoWorldRegister
+from .mission_order import client_data
 
 
 if TYPE_CHECKING:
     from BaseClasses import MultiWorld, Item
     from . import SC2World
+    from .mission_order.mission_order import SC2MissionOrder
+    from .mission_order.entry_rules import EntryRule
 
 
 class Sc2SlotDataDict(TypedDict, total=False):
     version: Required[Literal[5]]
     world_id: str
     game_difficulty: Required[int]
-    custom_mission_order: Required[list[dict[str, Any]]]
+    cmo: Required[client_data.MissionOrderSlotDataDict]
     all_in_map: Required[int]
     final_mission_ids: list[int]
 
@@ -92,6 +94,7 @@ class Sc2SlotDataDict(TypedDict, total=False):
 class Sc2SlotDataDictV4(TypedDict):
     """Slot data members that were removed from v4 -> v5"""
     version: Literal[4]
+    custom_mission_order: list[client_data.V4CampaignSlotData]
     use_nova_wol_fallback: NotRequired[int]
 
 
@@ -122,6 +125,59 @@ def get_sc2_world_id(multiworld: 'MultiWorld') -> str:
     return world_id
 
 
+def get_mission_order_slot_data(custom_mission_order: 'SC2MissionOrder') -> client_data.MissionOrderSlotDataDict:
+    result: client_data.MissionOrderSlotDataDict = {
+        "version": 2,
+        "campaigns": {},
+        "layouts": {},
+        "entry_rules": {},
+    }
+    campaigns = result["campaigns"]
+    layouts = result["layouts"]
+    entry_rules = result["entry_rules"]
+    # entry_rule.to_slot_data(entry_rules)
+    for campaign_id, campaign in enumerate(custom_mission_order.mission_order_node.campaigns):
+        campaign_slot_data: client_data.CampaignSlotDataDict = {
+            "name": campaign.get_visual_name(),
+            "entry_rule_id": campaign.entry_rule.to_slot_data(entry_rules),
+        }
+        if campaign.important_beat_event:
+            campaign_slot_data["exits"] = [slot.mission.id for slot in campaign.exits]
+        campaigns[str(campaign_id)] = campaign_slot_data
+        for layout_id, layout in enumerate(campaign.layouts):
+            missions: list[list[client_data.MissionSlotDataDict]] = []
+            layout_slot_data: client_data.LayoutSlotDataDict = {
+                "name": layout.get_visual_name(),
+                "campaign_id": campaign_id,
+                "entry_rule_id": layout.entry_rule.to_slot_data(entry_rules),
+                "missions": missions,
+            }
+            if layout.important_beat_event:
+                layout_slot_data["exits"] = [slot.mission.id for slot in layout.exits]
+            layouts[str(layout_id)] = layout_slot_data
+            for column in layout.layout_type.get_visual_layout():
+                missions.append([])
+                for mission_id in column:
+                    if mission_id < 0:
+                        continue
+                    mission = layout.missions[mission_id]
+                    mission_slot_data: client_data.MissionSlotDataDict = {}
+                    if mission.option_empty:
+                        missions[-1].append(mission_slot_data)
+                        continue
+                    mission_slot_data["mission_id"] = mission.mission.id
+                    if mission.prev:
+                        mission_slot_data["prev_mission_ids"] = [m.mission.id for m in mission.prev]
+                    if not mission.entry_rule.is_always_fulfilled():
+                        mission_slot_data["entry_rule_id"] = mission.entry_rule.to_slot_data(entry_rules)
+                    if mission.option_victory_cache != 0:
+                        mission_slot_data["victory_cache_size"] = mission.option_victory_cache
+                    if mission.min_depth > 0:
+                        mission_slot_data["min_depth"] = mission.min_depth
+                    missions[-1].append(mission_slot_data)
+    return result
+
+
 def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
     assert world.logic
     slot_data: Sc2SlotDataDict = {
@@ -135,7 +191,7 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
         "hero_presence": pack_hero_presence(world.hero_presence),
         "grant_hero_items": [mission.id for mission in world.logic.grant_hero_items],
         "final_mission_ids": world.custom_mission_order.get_final_mission_ids(),
-        "custom_mission_order": world.custom_mission_order.get_slot_data(),
+        "cmo": get_mission_order_slot_data(world.custom_mission_order),
     }
     if world.options.game_speed != options.GameSpeed.option_default:
         slot_data["game_speed"] = int(world.options.game_speed)

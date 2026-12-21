@@ -154,7 +154,7 @@ class MissionClient:
         if self.ctx.difficulty_override >= 0:
             difficulty = calc_difficulty(self.ctx.difficulty_override)
         elif self.ctx.settings.game.game_difficulty != "default":
-            difficulty = self.ctx.settings.game.game_difficulty[0].upper()
+            difficulty = self.ctx.settings.game.game_difficulty[0].upper()  # type: ignore[assignment]
         else:
             difficulty = calc_difficulty(self.ctx.difficulty)
         game_speed = (
@@ -442,10 +442,10 @@ class MissionClient:
         (- Remaining available missions, highest depth first) - currently disabled
         """
         available_missions, unfinished_missions, uncompleted_missions = self.ctx.get_unfinished_missions()
-        available_missions = list(set(available_missions) - unfinished_missions)
+        available_missions = list(available_missions - unfinished_missions)
         unfinished_missions = unfinished_missions - uncompleted_missions
         def sort_key_depth(mission_id: int):
-            return self.ctx.mission_id_to_depth[mission_id]
+            return self.ctx.custom_mission_order.mission_id_to_depth[mission_id]
         mission_id_list = sorted(list(uncompleted_missions), key=sort_key_depth, reverse=True)
         if self.mission_id in mission_id_list:
             mission_id_list.remove(self.mission_id)
@@ -1251,7 +1251,7 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
     shields_from_air_upgrade: int = 0
 
     for network_item in items:
-        name = item_tables.lookup_id_to_name.get(network_item.item)
+        name = item_tables.ITEM_ID_TO_NAME.get(network_item.item)
         if name is None:
             continue
         item_id = item_mod_ids.item_id_table.get(name)
@@ -1387,8 +1387,7 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
                 )
 
     # Handle scaling with completed missions
-    total_missions = len([mission for campaign in ctx.custom_mission_order
-        for layout in campaign.layouts for column in layout.missions for mission in column if mission.mission_id > 0])
+    total_missions = len(ctx.custom_mission_order.missions)
     completed = len([mission_id for mission_id in ctx.mission_id_to_location_ids if ctx.is_mission_completed(mission_id)])
     mutator_count_available = min(len(ctx.mutation_rate_order), ctx.mutation_rate_limit) if ctx.mutation_rate_order else 0
     mutator_count = 0
@@ -1416,8 +1415,8 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
         mutator_count = min(int(completed / missions_per_mutator), ctx.mutation_rate_limit) if missions_per_mutator > 0 else ctx.mutation_rate_limit
 
     # Handle scaling with mission order depth
-    current_depth = ctx.mission_id_to_depth[mission_id]
-    max_depth = ctx.max_depth
+    current_depth = ctx.custom_mission_order.mission_id_to_depth[mission_id]
+    max_depth = ctx.custom_mission_order.max_depth
 
     # Mutators on mission depth
     if (

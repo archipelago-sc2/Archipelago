@@ -29,7 +29,7 @@ from .nodes import (
     SC2MOGenMission,
     parent_id,
 )
-from .entry_rules import EntryRule, SubRuleEntryRule, ItemEntryRule, CountMissionsEntryRule
+from .entry_rules import EntryRule
 from .mission_pools import (
     SC2MOGenMissionPools, Difficulty, modified_difficulty_thresholds, STANDARD_DIFFICULTY_FILL_ORDER
 )
@@ -106,50 +106,40 @@ class LocationData:
 
 def resolve_unlocks(mission_order: SC2MOGenMissionOrder) -> None:
     """Parses a mission order's entry rule dicts into entry rule objects."""
-    rolling_rule_id = 0
     for campaign in mission_order.campaigns:
         entry_rule: 'EntryRuleDict' = {
             "rules": campaign.option_entry_rules,
             "amount": -1
         }
-        campaign.entry_rule = cast(
-            SubRuleEntryRule,
-            _dict_to_entry_rule(mission_order, entry_rule, campaign, rolling_rule_id)
-        )
-        rolling_rule_id += 1
+        campaign.entry_rule = _dict_to_entry_rule(mission_order, entry_rule, campaign)
         for layout in campaign.layouts:
             entry_rule = {
                 "rules": layout.option_entry_rules,
                 "amount": -1
             }
-            layout.entry_rule = cast(
-                SubRuleEntryRule,
-                _dict_to_entry_rule(mission_order, entry_rule, layout, rolling_rule_id)
-            )
-            rolling_rule_id += 1
+            layout.entry_rule = _dict_to_entry_rule(mission_order, entry_rule, layout)
             for mission in layout.missions:
                 entry_rule = {
                     "rules": mission.option_entry_rules,
                     "amount": -1
                 }
-                mission.entry_rule = cast(
-                    SubRuleEntryRule,
-                    _dict_to_entry_rule(mission_order, entry_rule, mission, rolling_rule_id)
-                )
-                rolling_rule_id += 1
+                mission.entry_rule = _dict_to_entry_rule(mission_order, entry_rule, mission)
                 # Manually make a rule for prev missions
                 if len(mission.prev) > 0:
-                    mission.entry_rule.target_amount += 1
-                    mission.entry_rule.rules_to_check.append(CountMissionsEntryRule(mission.prev, 1, mission.prev))
+                    mission.entry_rule.amount += 1
+                    mission.entry_rule.subrules.append(EntryRule(missions=mission.prev, amount=1))
 
 
 def _dict_to_entry_rule(
     mission_order: SC2MOGenMissionOrder,
     data: 'EntryRuleDict',
     start_node: MissionOrderNode,
-    rule_id: int = -1
 ) -> EntryRule:
-    """Tries to create an entry rule object from an entry rule dict. The structure of these dicts is validated in .options.py."""
+    """
+    Tries to create an entry rule object from an entry rule dict.
+    The structure of these dicts is validated in options.py.
+    """
+    result = EntryRule()
     if "items" in data:
         items: dict[str, int] = data["items"]
         has_generic_key = False
@@ -162,31 +152,28 @@ def _dict_to_entry_rule(
                 mission_order.items_to_lock[item] = max(mission_order.items_to_lock[item], amount)
             else:
                 mission_order.items_to_lock[item] = amount
-        rule = ItemEntryRule(items)
         if has_generic_key:
-            mission_order.keys_to_resolve.setdefault(start_node, []).append(rule)
-        return rule
+            mission_order.keys_to_resolve.setdefault(start_node, []).append(result)
+        result.items = items
     if "rules" in data:
         rules = [_dict_to_entry_rule(mission_order, subrule, start_node) for subrule in data["rules"]]
-        return SubRuleEntryRule(rules, data["amount"], rule_id)
+        result.subrules = rules
+    if "amount" in data:
+        result.amount = data["amount"]
     if "scope" in data:
         objects: list[tuple[MissionOrderNode, str]] = []
         for address in data["scope"]:
             resolved = _resolve_address(mission_order, address, start_node)
             objects.extend((obj, address) for obj in resolved)
         missions: list[SC2MOGenMission] = []
-        visual_reqs: list[str | SC2MOGenMission] = []
-        amount = data["amount"]
         for obj, address in objects:
             if isinstance(obj, SC2MOGenMission):
                 if not obj.option_empty:
                     missions.append(obj)
-                    visual_reqs.append(obj)
             else:
-                if amount > 0:
+                if result.amount != -1:
                     this_node_missions = [mission for mission in obj.get_missions() if not mission.option_empty]
                     missions.extend(this_node_missions)
-                    visual_reqs.append(obj.get_visual_requirement(start_node))
                 else:
                     obj.important_beat_event = True
                     exits = [mission for mission in obj.get_exits() if not mission.option_empty]
@@ -196,13 +183,11 @@ def _dict_to_entry_rule(
                             "This likely means the address contains too many '..' terms."
                         )
                     missions.extend(exits)
-                    visual_reqs.append(obj.get_visual_requirement(start_node))
         if len(missions) == 0:
             raise OptionError(f"Count rule did not find any missions at scopes: {data['scope']}")
-        if amount < 0:
-            amount = len(missions)
-        return CountMissionsEntryRule(missions, amount, visual_reqs)
-    raise OptionError(f"Invalid data for entry rule: {data}")
+        result.missions = missions
+    result.amount = result.resolve_amount()
+    return result
 
 
 def _resolve_address(mission_order: SC2MOGenMissionOrder, address: str, start_node: MissionOrderNode) -> list[MissionOrderNode]:
@@ -1147,19 +1132,14 @@ def set_rules(
     return
 
 
-def _get_key_item_count(entry_rule: SubRuleEntryRule) -> int:
+def _get_key_item_count(entry_rule: EntryRule) -> int:
     key_counts: list[int] = []
-    for sub_rule in entry_rule.rules_to_check:
-        if isinstance(sub_rule, ItemEntryRule):
-            key_counts.append(sum(sub_rule.items_to_check.values()))
-        elif isinstance(sub_rule, SubRuleEntryRule):
-            key_counts.append(_get_key_item_count(sub_rule))
-        else:
-            key_counts.append(0)
-    num_target_rules = entry_rule.target_amount
-    if num_target_rules < 0:
-        num_target_rules = len(entry_rule.rules_to_check)
-    key_count = sum(sorted(key_counts)[:num_target_rules])
+    key_counts.extend([0] * len(entry_rule.missions))
+    key_counts.extend(entry_rule.items.values())
+    for sub_rule in entry_rule.subrules:
+        key_counts.append(_get_key_item_count(sub_rule))
+    target_amount = entry_rule.resolve_amount()
+    key_count = sum(sorted(key_counts)[:target_amount])
     return key_count
 
 
@@ -1174,14 +1154,14 @@ def make_connections(mission_order: SC2MOGenMissionOrder, world: 'SC2World'):
         for layout in campaign.layouts:
             for mission in layout.missions:
                 if not mission.option_empty:
-                    mission_uses_rule = mission.entry_rule.target_amount > 0
+                    mission_uses_rule = mission.entry_rule.resolve_amount() > 0
                     mission_rule = mission.entry_rule.to_lambda(player)
                     mandatory_prereq = mission.entry_rule.find_mandatory_mission()
                     # Only layout entrances need to consider campaign & layout prerequisites
                     if mission.option_entrance:
-                        campaign_uses_rule = campaign.entry_rule.target_amount > 0
+                        campaign_uses_rule = campaign.entry_rule.resolve_amount() > 0
                         campaign_rule = campaign.entry_rule.to_lambda(player)
-                        layout_uses_rule = layout.entry_rule.target_amount > 0
+                        layout_uses_rule = layout.entry_rule.resolve_amount() > 0
                         layout_rule = layout.entry_rule.to_lambda(player)
 
                         # Any mandatory prerequisite mission is good enough
@@ -1261,7 +1241,7 @@ def resolve_generic_keys(mission_order: SC2MOGenMissionOrder) -> None:
     """
     layout_numbered_keys = 1
     campaign_numbered_keys = 1
-    progression_tracks: dict[int, list[tuple[MissionOrderNode, ItemEntryRule]]] = {}
+    progression_tracks: dict[int, list[tuple[MissionOrderNode, EntryRule]]] = {}
     id_to_node = mission_order.get_id_to_node()
     for (node, item_rules) in mission_order.keys_to_resolve.items():
         key_name = node.get_key_name(id_to_node)
@@ -1276,16 +1256,19 @@ def resolve_generic_keys(mission_order: SC2MOGenMissionOrder) -> None:
 
         for item_rule in item_rules:
             # Swap regular generic key names for the node's proper key name
-            item_rule.items_to_check = {
+            item_rule.items = {
                 key_name if item_name.casefold() == GENERIC_KEY_NAME else item_name: amount
-                for (item_name, amount) in item_rule.items_to_check.items()
+                for (item_name, amount) in item_rule.items.items()
             }
             # Only lock the key if it was actually placed in this rule
-            if key_name in item_rule.items_to_check:
-                mission_order.items_to_lock[key_name] = max(item_rule.items_to_check[key_name], mission_order.items_to_lock.get(key_name, 0))
+            if key_name in item_rule.items:
+                mission_order.items_to_lock[key_name] = max(
+                    item_rule.items[key_name],
+                    mission_order.items_to_lock.get(key_name, 0)
+                )
 
             # Sort progressive keys by their given track
-            for (item_name, amount) in item_rule.items_to_check.items():
+            for (item_name, amount) in item_rule.items.items():
                 if item_name.casefold() == GENERIC_PROGRESSIVE_KEY_NAME:
                     progression_tracks.setdefault(amount, []).append((node, item_rule))
                 elif item_name.casefold().startswith(GENERIC_PROGRESSIVE_KEY_NAME):
@@ -1301,31 +1284,34 @@ def resolve_generic_keys(mission_order: SC2MOGenMissionOrder) -> None:
                             f"- {GENERIC_PROGRESSIVE_KEY_NAME.title()} X: 1"
                         )
 
-    def find_progressive_keys(item_rule: ItemEntryRule, track_to_find: int) -> list[str]:
+    def find_progressive_keys(item_rule: EntryRule, track_to_find: int) -> list[str]:
         return [
-            item_name for (item_name, amount) in item_rule.items_to_check.items()
-            if (item_name.casefold() == GENERIC_PROGRESSIVE_KEY_NAME and amount == track_to_find) or (
-                item_name.casefold().startswith(GENERIC_PROGRESSIVE_KEY_NAME) and
-                item_name.split()[-1] == str(track_to_find)
-            )
+            item_name for (item_name, amount) in item_rule.items.items()
+            if ((
+                item_name.casefold() == GENERIC_PROGRESSIVE_KEY_NAME
+                and amount == track_to_find
+            ) or (
+                item_name.casefold().startswith(GENERIC_PROGRESSIVE_KEY_NAME)
+                and item_name.split()[-1] == str(track_to_find)
+            ))
         ]
 
-    def replace_progressive_keys(item_rule: ItemEntryRule, track_to_replace: int, new_key_name: str, new_key_amount: int):
+    def replace_progressive_keys(item_rule: EntryRule, track_to_replace: int, new_key_name: str, new_key_amount: int):
         keys_to_replace = find_progressive_keys(item_rule, track_to_replace)
         new_items_to_check: dict[str, int] = {}
-        for (item_name, amount) in item_rule.items_to_check.items():
+        for (item_name, amount) in item_rule.items.items():
             if item_name in keys_to_replace:
                 new_items_to_check[new_key_name] = new_key_amount
             else:
                 new_items_to_check[item_name] = amount
-        item_rule.items_to_check = new_items_to_check
+        item_rule.items = new_items_to_check
 
     # Change progressive keys to be unique for missions and layouts that request it
-    want_unique: dict[MissionOrderNode, list[tuple[MissionOrderNode, ItemEntryRule]]] = {}
+    want_unique: dict[MissionOrderNode, list[tuple[MissionOrderNode, EntryRule]]] = {}
     empty_tracks: list[int] = []
     for track in progression_tracks:
         # Sort keys to change by layout
-        new_unique_tracks: dict[MissionOrderNode, list[tuple[MissionOrderNode, ItemEntryRule]]] = {}
+        new_unique_tracks: dict[MissionOrderNode, list[tuple[MissionOrderNode, EntryRule]]] = {}
         for (node, item_rule) in progression_tracks[track]:
             parent = cast(SC2MOGenLayout | SC2MOGenCampaign, id_to_node[parent_id(node.id)])
             if isinstance(node, SC2MOGenMission):
@@ -1354,7 +1340,7 @@ def resolve_generic_keys(mission_order: SC2MOGenMissionOrder) -> None:
         for track in invalid_tracks:
             for (node, item_rule) in progression_tracks[track]:
                 affected_key_list.setdefault(node, []).extend(
-                    f"{key}: {item_rule.items_to_check[key]}" for key in find_progressive_keys(item_rule, track)
+                    f"{key}: {item_rule.items[key]}" for key in find_progressive_keys(item_rule, track)
                 )
         affected_key_list_string = "\n- " + "\n- ".join(
             f"{node.get_address_to_node(id_to_node)}: {affected_keys}"
@@ -1393,14 +1379,14 @@ def resolve_generic_keys(mission_order: SC2MOGenMissionOrder) -> None:
     for (track, rule_list) in progression_tracks.items():
         key_name = item_names._TEMPLATE_PROGRESSIVE_KEY.format(track) if progressive_flavor_name is None else progressive_flavor_name
         # Determine order in which the rules should unlock
-        ordered_item_rules: list[list[ItemEntryRule]] = []
+        ordered_item_rules: list[list[EntryRule]] = []
         if not any(isinstance(node, SC2MOGenMission) for (node, _) in rule_list):
             # No rule on this track belongs to a mission, so the rules can be kept in definition order
             ordered_item_rules = [[item_rule] for (_, item_rule) in rule_list]
         else:
             # At least one rule belongs to a mission
             # Sort rules by the depth of their nodes, ties get the same amount of keys
-            depth_to_rules: dict[int, list[ItemEntryRule]] = {}
+            depth_to_rules: dict[int, list[EntryRule]] = {}
             for (node, item_rule) in rule_list:
                 depth_to_rules.setdefault(node.get_min_depth(), []).append(item_rule)
             ordered_item_rules = [depth_to_rules[depth] for depth in sorted(depth_to_rules.keys())]
@@ -1409,17 +1395,17 @@ def resolve_generic_keys(mission_order: SC2MOGenMissionOrder) -> None:
         for (position, item_rules) in enumerate(ordered_item_rules):
             for item_rule in item_rules:
                 keys_to_replace = [
-                    item_name for (item_name, amount) in item_rule.items_to_check.items()
+                    item_name for (item_name, amount) in item_rule.items.items()
                     if (item_name.casefold() == GENERIC_PROGRESSIVE_KEY_NAME and amount == track) or (
                         item_name.casefold().startswith(GENERIC_PROGRESSIVE_KEY_NAME) and
                         item_name.split()[-1] == str(track)
                     )
                 ]
                 new_items_to_check: dict[str, int] = {}
-                for (item_name, amount) in item_rule.items_to_check.items():
+                for (item_name, amount) in item_rule.items.items():
                     if item_name in keys_to_replace:
                         new_items_to_check[key_name] = position + 1
                     else:
                         new_items_to_check[item_name] = amount
-                item_rule.items_to_check = new_items_to_check
+                item_rule.items = new_items_to_check
         mission_order.items_to_lock[key_name] = len(ordered_item_rules)

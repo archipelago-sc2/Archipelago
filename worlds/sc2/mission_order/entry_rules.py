@@ -1,464 +1,364 @@
 from __future__ import annotations
 from typing import (
-    Set, Callable, Dict, List, TYPE_CHECKING, Any, NamedTuple, Iterable, Protocol, TypedDict, NotRequired
+    Callable, TYPE_CHECKING, TypedDict
 )
-from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from collections import Counter
 
 from ..mission_tables import SC2Mission
-from ..item.item_tables import item_table
+from ..item.item_tables import item_table, ITEM_ID_TO_NAME
 from BaseClasses import CollectionState
 
 if TYPE_CHECKING:
     from .nodes import SC2MOGenMission
+
 
 def always_true(state: CollectionState) -> bool:
     """Helper method to avoid creating trivial lambdas"""
     return True
 
 
-class EntryRule(ABC):
-    buffer_fulfilled: bool
-    buffer_depth: int
+class EntryRule:
+    def __init__(
+        self,
+        missions: list[SC2MOGenMission] | None = None,
+        items: dict[str, int] | None = None,
+        subrules: list['EntryRule'] | None = None,
+        amount: int = -1
+    ) -> None:
+        self._always_fulfilled: bool | None = None
+        self._depth = -1
+        self.missions = missions if missions is not None else []
+        self.items = items if items is not None else {}
+        self.subrules = subrules if subrules is not None else []
+        self.amount = amount
+        self.min_depth = 0
 
-    def __init__(self) -> None:
-        self.buffer_fulfilled = False
-        self.buffer_depth = -1
+    def resolve_amount(self) -> int:
+        """Cap amount based on sub-requirements; -1 means all, -2 means all but one, etc"""
+        max_amount = len(self.missions) + len(self.items) + len(self.subrules)
+        if self.amount >= 0:
+            if self.amount > max_amount:
+                return max_amount
+            return self.amount
+        resolved_amount = max_amount + self.amount + 1
+        if resolved_amount < 0:
+            return 0
+        return resolved_amount
 
     def is_always_fulfilled(self, in_region_creation: bool = False) -> bool:
-        return self.is_fulfilled(set(), in_region_creation)
+        if self._always_fulfilled is not None:
+            return self._always_fulfilled
+        target_amount = self.resolve_amount()
+        if target_amount == 0:
+            self._always_fulfilled = True
+            return self._always_fulfilled
+        if len([subrule for subrule in self.subrules if subrule.is_always_fulfilled()]) >= target_amount:
+            self._always_fulfilled = True
+            return self._always_fulfilled
+        self._always_fulfilled = False
+        return self._always_fulfilled
 
-    @abstractmethod
-    def _is_fulfilled(self, beaten_missions: Set[SC2MOGenMission], in_region_creation: bool) -> bool:
-        """Used during region creation to ensure a beatable mission order.
+    def is_fulfilled(self, beaten_missions: set[SC2MOGenMission], in_region_creation: bool) -> bool:
+        target = self.resolve_amount()
+        satisfied = 0
+        if in_region_creation:
+            # Region creation should assume items can be placed,
+            # but later uses (eg. starter missions) should respect that this locks a mission
+            satisfied += len(self.items)
+        if self.missions:
+            satisfied += len(beaten_missions.intersection(self.missions))
+        for subrule in self.subrules:
+            if subrule.is_fulfilled(beaten_missions, in_region_creation):
+                satisfied += 1
+                if satisfied >= target:
+                    return True
+        return satisfied >= target
 
-        `in_region_creation` should determine whether rules that cannot be handled during region creation (like Item rules)
-        report themselves as fulfilled or unfulfilled."""
-        return False
-
-    def is_fulfilled(self, beaten_missions: Set[SC2MOGenMission], in_region_creation: bool) -> bool:
-        if len(beaten_missions) == 0:
-            # Special-cased to avoid the buffer
-            # This is used to determine starting missions
-            return self._is_fulfilled(beaten_missions, in_region_creation)
-        self.buffer_fulfilled = self.buffer_fulfilled or self._is_fulfilled(beaten_missions, in_region_creation)
-        return self.buffer_fulfilled
-
-    @abstractmethod
-    def _get_depth(self, beaten_missions: Set[SC2MOGenMission]) -> int:
-        """Used during region creation to determine the minimum depth this entry rule can be cleared at."""
-        return -1
-
-    def get_depth(self, beaten_missions: Set[SC2MOGenMission]) -> int:
-        if not self.is_fulfilled(beaten_missions, in_region_creation = True):
+    def _get_depth(self, beaten_missions: set[SC2MOGenMission]) -> int:
+        if not self.is_fulfilled(beaten_missions, in_region_creation=True):
             return -1
-        if self.buffer_depth == -1:
-            self.buffer_depth = self._get_depth(beaten_missions)
-        return self.buffer_depth
+        if self.is_always_fulfilled():
+            return 0
 
-    @abstractmethod
+        dependent_depths: list[tuple[int, str]] = []
+        target_amount = self.resolve_amount()
+
+        # Mission
+        dependent_depths.extend(
+            (mission.min_depth, 'mission')
+            for mission in beaten_missions.intersection(self.missions)
+            if mission.min_depth >= 0
+        )
+
+        # Subrule
+        for subrule in self.subrules:
+            subrule_depth = subrule.get_depth(beaten_missions)
+            if subrule_depth >= 0:
+                dependent_depths.append((subrule_depth, 'subrule'))
+
+        # Item
+        if self.items:
+            dependent_depths.extend([(0, 'item')] * len(self.items))
+
+        dependent_depths.sort(key=lambda x: x[0])
+        satisfied = dependent_depths[:target_amount]
+        min_depth = len([x for x in satisfied if x[1] != 'item'])
+        min_depth = min_depth or 1
+        if min_depth < self.min_depth:
+            min_depth = self.min_depth
+        # +1 because we are the next step after the dependency's depth
+        return max(satisfied[-1][0] + 1, min_depth)
+
+    def get_depth(self, beaten_missions: set[SC2MOGenMission]) -> int:
+        """
+        Used during generation to get the earliest depth that a mission can be entered at.
+        Depth 0 means the mission is available on startup.
+        Depths need not be continuous; if a mission requires two depth-0 missions, it will be depth 2.
+        """
+        if self._depth >= 0:
+            return self._depth
+        self._depth = self._get_depth(beaten_missions)
+        return self._depth
+
     def to_lambda(self, player: int) -> Callable[[CollectionState], bool]:
         """Passed to Archipelago for use during item placement."""
-        return lambda _: False
+        target_amount = self.resolve_amount()
+        if target_amount == 0:
+            return always_true
 
-    @abstractmethod
-    def to_slot_data(self) -> 'RuleDataDict':
-        """Used in the client to determine accessibility while playing and to populate tooltips."""
-        pass
+        # Missions
+        item_counts = {mission.beat_item(): 1 for mission in self.missions}
+        # Items
+        item_counts.update(self.items)
+        # Subrules
+        subrules = [rule.to_lambda(player) for rule in self.subrules]
 
-    @abstractmethod
+        if not subrules:
+            return lambda state: state.has_all_counts(item_counts, player)
+        elif not item_counts:
+            if len(subrules) == 1:
+                return subrules[0]
+            def count_rules(state: CollectionState) -> bool:
+                count = 0
+                for subrule in subrules:
+                    if subrule(state):
+                        count += 1
+                        if count >= target_amount:
+                            return True
+                return False
+
+            return count_rules
+
+        def count_rules_and_items(state: CollectionState) -> bool:
+            count = 0
+            for item_name, item_amount in item_counts.items():
+                if state.has(item_name, player, count=item_amount):
+                    count += 1
+                    if count >= target_amount:
+                        return True
+            for subrule in subrules:
+                if subrule(state):
+                    count += 1
+                    if count >= target_amount:
+                        return True
+            return False
+
+        return count_rules_and_items
+
+    def to_slot_data(self, rule_slot_data: dict[str, 'RuleDataDict']) -> int:
+        """
+        Serialize the entry rule into slot data.
+        Note subrules get added as separate entries in the same dict.
+        @returns the index of the added rule, or -1 if nothing was added.
+        """
+        result: RuleDataDict = {}
+        if self.is_always_fulfilled():
+            return -1
+        target_amount = self.resolve_amount()
+        max_amount = len(self.missions) + len(self.subrules) + len(self.items)
+        # Mission
+        mission_ids = [mission.mission.id for mission in sorted(self.missions, key = lambda mission: mission.min_depth)]
+        if mission_ids:
+            result["missions"] = mission_ids
+        # Subrules
+        subrule_ids: list[int] = []
+        for subrule in self.subrules:
+            if subrule.is_always_fulfilled():
+                target_amount -= 1
+                max_amount -= 1
+                continue
+            subrule_id = subrule.to_slot_data(rule_slot_data)
+            assert subrule_id >= 0
+            subrule_ids.append(subrule_id)
+        if subrule_ids:
+            result["subrules"] = subrule_ids
+        # Items
+        item_ids = {str(item_table[item].code): amount for (item, amount) in self.items.items()}
+        if item_ids:
+            result["items"] = item_ids
+        # Amount
+        # Small optimization: we don't have to send the the amount if it's the default
+        if target_amount < max_amount:
+            result["amount"] = target_amount
+
+        rule_id = len(rule_slot_data)
+        rule_slot_data[str(rule_id)] = result
+        return rule_id
+
     def find_mandatory_mission(self) -> SC2MOGenMission | None:
-        """Should return any mission that is mandatory to fulfill the entry rule, or `None` if there is no such mission."""
+        """
+        Used for optimizing the entrance graph during generation.
+        If a mission is required to be beaten, then an entrance can be attached to only that mission;
+        otherwise, all possible required missions need to have a connecting entrance.
+        """
+        total_requirements = len(self.missions) + len(self.subrules) + len(self.items)
+        target_amount = self.resolve_amount()
+        if target_amount == total_requirements:
+            if self.missions:
+                return self.missions[0]
+            for subrule in self.subrules:
+                candidate = subrule.find_mandatory_mission()
+                if candidate is not None:
+                    return candidate
         return None
 
 
-class RuleData(Protocol):
-    was_accessible: bool
+class RuleDataDict(TypedDict, total=False):
+    amount: int  # default: all
+    missions: list[int]
+    subrules: list[int]
+    items: dict[str, int]
+
+
+@dataclass(slots=True)
+class RuleClientData:
+    missions: list[int] = field(default_factory=list)
+    subrules: list[RuleClientData] = field(default_factory=list)
+    items: dict[int, int] = field(default_factory=dict)
+    amount: int = 0
+    _accessible: bool | None = field(default=None, init=False)
 
     def tooltip(
         self,
         indents: int,
         missions: dict[int, SC2Mission],
+        beaten_missions: set[int],
+        received_items: Counter[int],
         done_color: str,
-        not_done_color: str
-    ) -> str: ...
-    def shows_single_rule(self) -> bool: ...
-    def is_accessible(self, beaten_missions: set[int], received_items: dict[int, int]) -> bool: ...
-
-
-@dataclass(slots=True)
-class BeatMissionsRuleData:
-    mission_ids: list[int]
-    visual_reqs: list[str | int]
-    was_accessible: bool = False
-
-    def tooltip(self, indents: int, missions: Dict[int, SC2Mission], done_color: str, not_done_color: str) -> str:
-        indent = " ".join("" for _ in range(indents))
-        if len(self.visual_reqs) == 1:
-            req = self.visual_reqs[0]
-            return f"Beat {missions[req].mission_name if isinstance(req, int) else req}"
-        tooltip = f"Beat all of these:\n{indent}- "
-        reqs = [missions[req].mission_name if isinstance(req, int) else req for req in self.visual_reqs]
-        tooltip += f"\n{indent}- ".join(req for req in reqs)
-        return tooltip
-
-    def shows_single_rule(self) -> bool:
-        return len(self.visual_reqs) == 1
-
-    def is_accessible(
-        self, beaten_missions: Set[int], received_items: Dict[int, int]
-    ) -> bool:
-        # Beat rules are accessible if all their missions are beaten and accessible
-        if not beaten_missions.issuperset(self.mission_ids):
-            return False
-        return True
-
-
-class CountMissionsEntryRule(EntryRule):
-    __slots__ = (
-        'missions_to_count',
-        'target_amount',
-        'visual_reqs',
-    )
-
-    def __init__(self, missions_to_count: List[SC2MOGenMission], target_amount: int, visual_reqs: Iterable[str | SC2MOGenMission]):
-        super().__init__()
-        self.missions_to_count = missions_to_count
-        if target_amount <= -1 or target_amount > len(missions_to_count):
-            self.target_amount = len(missions_to_count)
-        else:
-            self.target_amount = target_amount
-        self.visual_reqs = visual_reqs
-
-    def _is_fulfilled(self, beaten_missions: Set[SC2MOGenMission], in_region_check: bool) -> bool:
-        return self.target_amount <= len(beaten_missions.intersection(self.missions_to_count))
-
-    def _get_depth(self, beaten_missions: Set[SC2MOGenMission]) -> int:
-        if self.target_amount == 0:
-            return 0
-        # @assume self.target_amount <= len(self.missions_to_count)
-        sorted_missions = sorted(beaten_missions.intersection(self.missions_to_count), key = lambda mission: mission.min_depth)
-        mission_depth = max(mission.min_depth for mission in sorted_missions[:self.target_amount])
-        return max(mission_depth, self.target_amount - 1)  # -1 because depth is zero-based but amount is one-based
-
-    def to_lambda(self, player: int) -> Callable[[CollectionState], bool]:
-        if self.target_amount == 0:
-            return always_true
-
-        beat_items = [mission.beat_item() for mission in self.missions_to_count]
-        def count_missions(state: CollectionState) -> bool:
-            count = 0
-            for mission in range(len(self.missions_to_count)):
-                if state.has(beat_items[mission], player):
-                    count += 1
-                    if count == self.target_amount:
-                        return True
-            return False
-
-        return count_missions
-
-    def to_slot_data(self) -> 'RuleDataDict':
-        visual_reqs: list[str | int] = [req if isinstance(req, str) else req.mission.id for req in self.visual_reqs]
-        mission_ids = [mission.mission.id for mission in sorted(self.missions_to_count, key = lambda mission: mission.min_depth)]
-        result: 'CountMissionsRuleDataDict' = {
-            "mission_ids": mission_ids,
-            "visual_reqs": visual_reqs,
-        }
-        # Small optimization: we don't have to send the the amount if it's the default
-        if self.target_amount >= 0 and self.target_amount < len(mission_ids):
-            result["amount"] = self.target_amount
-        return result
-
-    def find_mandatory_mission(self) -> SC2MOGenMission | None:
-        if self.target_amount > 0 and self.target_amount == len(self.missions_to_count):
-            return self.missions_to_count[0]
-        return None
-
-
-class CountMissionsRuleDataDict(TypedDict):
-    mission_ids: list[int]
-    amount: NotRequired[int]
-    visual_reqs: list[int | str]
-
-
-@dataclass(slots=True)
-class CountMissionsRuleData:
-    mission_ids: list[int]
-    amount: int = -1
-    visual_reqs: list[int | str] = field(default_factory=list)
-    was_accessible: bool = True
-
-    def __post_init__(self) -> None:
-        if self.amount < 0:
-            self.amount = len(self.mission_ids)
-
-    def tooltip(self, indents: int, missions: dict[int, SC2Mission], done_color: str, not_done_color: str) -> str:
+    ) -> str:
+        if not (self.missions or self.subrules or self.items):
+            return ""
         indent = " " * indents
-        if self.amount == len(self.mission_ids):
-            amount = "all"
-        else:
-            amount = str(self.amount)
-        if len(self.visual_reqs) == 1:
-            req = self.visual_reqs[0]
-            req_str = missions[req].mission_name if isinstance(req, int) else req
-            if self.amount == 1:
-                if isinstance(req, int):
-                    return f"Beat {req_str}"
-                return f"Beat any mission from {req_str}"
-            return f"Beat {amount} missions from {req_str}"
-        if self.amount == 1:
-            tooltip = f"Beat any mission from:\n{indent}- "
-        elif self.amount == len(self.mission_ids):
-            tooltip = f"Beat all of these:\n{indent}- "
-        else:
-            tooltip = f"Beat {amount} missions from:\n{indent}- "
-        reqs = [missions[req].mission_name if isinstance(req, int) else req for req in self.visual_reqs]
-        tooltip += f"\n{indent}- ".join(req for req in reqs)
-        return tooltip
-
-    def shows_single_rule(self) -> bool:
-        return len(self.visual_reqs) == 1
-
-    def is_accessible(
-        self, beaten_missions: Set[int], received_items: Dict[int, int]
-    ) -> bool:
-        # Count rules are accessible if enough of their missions are beaten and accessible
-        return len([mission_id for mission_id in self.mission_ids if mission_id in beaten_missions]) >= self.amount
-
-
-class SubRuleEntryRule(EntryRule):
-    __slots__ = (
-        'rule_id',
-        'rules_to_check',
-        'target_amount',
-        'min_depth',
-    )
-
-    def __init__(self, rules_to_check: list[EntryRule], target_amount: int, rule_id: int):
-        super().__init__()
-        self.rule_id = rule_id
-        self.rules_to_check = rules_to_check
-        self.min_depth = -1
-        if target_amount <= -1 or target_amount > len(rules_to_check):
-            self.target_amount = len(rules_to_check)
-        else:
-            self.target_amount = target_amount
-
-    def _is_fulfilled(self, beaten_missions: Set[SC2MOGenMission], in_region_check: bool) -> bool:
-        if len(self.rules_to_check) == 0:
-            return True
-        count = 0
-        for rule in self.rules_to_check:
-            if rule.is_fulfilled(beaten_missions, in_region_check):
-                count += 1
-                if count == self.target_amount:
-                    return True
-        return False
-
-    def _get_depth(self, beaten_missions: Set[SC2MOGenMission]) -> int:
-        if len(self.rules_to_check) == 0 or self.target_amount == 0:
-            return self.min_depth
-        # It should be guaranteed by is_fulfilled that enough rules have a valid depth because they are fulfilled
-        filtered_rules = [rule for rule in self.rules_to_check if rule.get_depth(beaten_missions) > -1]
-        sorted_rules = sorted(filtered_rules, key = lambda rule: rule.get_depth(beaten_missions))
-        required_depth = max(rule.get_depth(beaten_missions) for rule in sorted_rules[:self.target_amount])
-        return max(required_depth, self.min_depth)
-
-    def to_lambda(self, player: int) -> Callable[[CollectionState], bool]:
-        sub_lambdas = [rule.to_lambda(player) for rule in self.rules_to_check]
-        if self.target_amount == 0:
-            return always_true
-        if len(sub_lambdas) == 1:
-            return sub_lambdas[0]
-
-        def count_rules(state: CollectionState) -> bool:
-            count = 0
-            for sub_lambda in sub_lambdas:
-                if sub_lambda(state):
-                    count += 1
-                    if count == self.target_amount:
-                        return True
-            return False
-
-        return count_rules
-
-    def to_slot_data(self) -> 'RuleDataDict':
-        sub_rules = [rule.to_slot_data() for rule in self.rules_to_check]
-        return {
-            "rule_id": self.rule_id,
-            "sub_rules": sub_rules,
-            "amount": self.target_amount,
-        }
-
-    def find_mandatory_mission(self) -> SC2MOGenMission | None:
-        if self.target_amount > 0 and self.target_amount == len(self.rules_to_check):
-            for sub_rule in self.rules_to_check:
-                mandatory_mission = sub_rule.find_mandatory_mission()
-                if mandatory_mission is not None:
-                    return mandatory_mission
-        return None
-
-
-class SubRuleRuleDataDict(TypedDict):
-    rule_id: int
-    sub_rules: list['RuleDataDict']
-    amount: int
-
-
-@dataclass(slots=True)
-class SubRuleRuleData:
-    rule_id: int
-    sub_rules: list[RuleData]
-    amount: int
-    was_accessible: bool = False
-
-    @staticmethod
-    def parse_from_dict(data: dict[str, Any]) -> SubRuleRuleData:
-        if not data:
-            return SubRuleRuleData.empty()
-        amount = data["amount"]
-        rule_id = data["rule_id"]
-        sub_rules: List[RuleData] = []
-        for rule_data in data["sub_rules"]:
-            if "sub_rules" in rule_data:
-                rule: RuleData = SubRuleRuleData.parse_from_dict(rule_data)
-            elif "item_ids" in rule_data:
-                # Slot data converts Dict[int, int] to Dict[str, int] for some reason
-                item_ids = {int(item): item_amount for (item, item_amount) in rule_data["item_ids"].items()}
-                rule = ItemRuleData(
-                    item_ids,
-                    rule_data["visual_reqs"]
-                )
-            elif "amount" in rule_data:
-                rule = CountMissionsRuleData(
-                    **{field: value for field, value in rule_data.items()}
-                )
+        if not (self.subrules or self.items):
+            # Only mission requirements
+            if len(self.missions) == 1:
+                return f"{indent}Beat {missions[self.missions[0]].mission_name}"
+            if self.amount == len(self.missions):
+                result = [f"{indent}Beat all of:"]
             else:
-                rule = BeatMissionsRuleData(
-                    **{field: value for field, value in rule_data.items()}
-                )
-            sub_rules.append(rule)
-        rule = SubRuleRuleData(
-            rule_id,
-            sub_rules,
-            amount
-        )
-        return rule
-
-    @staticmethod
-    def empty() -> SubRuleRuleData:
-        return SubRuleRuleData(-1, [], 0)
-
-    def tooltip(self, indents: int, missions: Dict[int, SC2Mission], done_color: str, not_done_color: str) -> str:
-        indent = " ".join("" for _ in range(indents))
-        if self.amount == len(self.sub_rules):
-            if self.amount == 1:
-                return self.sub_rules[0].tooltip(indents, missions, done_color, not_done_color)
-            amount = "all"
-        elif self.amount == 1:
-            amount = "any"
-        else:
-            amount = str(self.amount)
-        tooltip = f"Fulfill {amount} of these conditions:\n{indent}- "
-        subrule_tooltips: List[str] = []
-        for rule in self.sub_rules:
-            sub_tooltip = rule.tooltip(indents + 4, missions, done_color, not_done_color)
-            if rule.was_accessible:
-                subrule_tooltips.append(f"[color={done_color}]{sub_tooltip}[/color]")
-            else:
-                subrule_tooltips.append(f"[color={not_done_color}]{sub_tooltip}[/color]")
-        tooltip += f"\n{indent}- ".join(sub_tooltip for sub_tooltip in subrule_tooltips)
-        return tooltip
-
-    def shows_single_rule(self) -> bool:
-        return self.amount == len(self.sub_rules) == 1 and self.sub_rules[0].shows_single_rule()
-
-    def is_accessible(
-        self, beaten_missions: Set[int], received_items: Dict[int, int]
-    ) -> bool:
-        # Sub-rule rules are accessible if enough of their child rules are accessible
-        accessible_count = 0
-        success = accessible_count >= self.amount
-        if self.amount > 0:
-            for rule in self.sub_rules:
-                if rule.is_accessible(beaten_missions, received_items):
-                    rule.was_accessible = True
-                    accessible_count += 1
-                    if accessible_count >= self.amount:
-                        success = True
-                        break
+                result = [f"{indent}Beat {self.amount} of:"]
+            for mission in self.missions:
+                if mission in beaten_missions:
+                    result.append(f"{indent}- [color={done_color}]{missions[mission].mission_name}[/color]")
                 else:
-                    rule.was_accessible = False
+                    result.append(f"{indent}- {missions[mission].mission_name}")
+            return "\n".join(result)
 
-        return success
+        if not (self.missions or self.items):
+            # Only subrules
+            if len(self.subrules) == 1:
+                return self.subrules[0].tooltip(indents, missions, beaten_missions, received_items, done_color)
+            if self.amount == len(self.subrules):
+                result = [f"{indent}Satisfy all of:"]
+            else:
+                result = [f"{indent}Satisfy {self.amount} of:"]
+            for subrule in self.subrules:
+                sub_tooltip = subrule.tooltip(indents+4, missions, beaten_missions, received_items, done_color)
+                if subrule.is_accessible(beaten_missions, received_items):
+                    result.append(f"- [color={done_color}]{sub_tooltip}[/color]")
+                else:
+                    result.append(f"- {sub_tooltip}")
+            return "\n".join(result)
 
+        if not (self.missions or self.subrules):
+            # Only item requirements
+            if len(self.items) == 1:
+                item_code, item_count = next(iter(self.items.items()))
+                item_name = ITEM_ID_TO_NAME.get(item_code, f"Unrecognized item {item_code}")
+                count_str = ""
+                if item_count != 1:
+                    count_str = f"{item_count}x "
+                return f"{indent}Find {count_str}{item_name}"
+            if self.amount == len(self.items):
+                result = [f"{indent}Find all of:"]
+            else:
+                result = [f"{indent}Find {self.amount} of:"]
+            for item_code, item_count in self.items.items():
+                item_name = ITEM_ID_TO_NAME.get(item_code, f"Unrecognized item {item_code}")
+                count_str = ""
+                if item_count != 1:
+                    count_str = f"{item_count}x "
+                if received_items[item_code] >= item_count:
+                    result.append(f"{indent}- [color={done_color}]{count_str}{item_name}[/color]")
+                else:
+                    result.append(f"{indent}- {count_str}{item_name}")
+            return "\n".join(result)
 
-class MissionEntryRules(NamedTuple):
-    mission_rule: SubRuleRuleData
-    layout_rule: SubRuleRuleData
-    campaign_rule: SubRuleRuleData
-
-
-class ItemEntryRule(EntryRule):
-    items_to_check: Dict[str, int]
-
-    def __init__(self, items_to_check: Dict[str, int]) -> None:
-        super().__init__()
-        self.items_to_check = items_to_check
-
-    def _is_fulfilled(self, beaten_missions: Set[SC2MOGenMission], in_region_check: bool) -> bool:
-        # Region creation should assume items can be placed,
-        # but later uses (eg. starter missions) should respect that this locks a mission
-        return in_region_check
-
-    def _get_depth(self, beaten_missions: Set[SC2MOGenMission]) -> int:
-        # Depth 0 means this rule requires 0 prior beaten missions
-        return 0
-
-    def to_lambda(self, player: int) -> Callable[[CollectionState], bool]:
-        return lambda state: state.has_all_counts(self.items_to_check, player)
-
-    def to_slot_data(self) -> 'RuleDataDict':
-        item_ids = {item_table[item].code: amount for (item, amount) in self.items_to_check.items()}
-        visual_reqs = [item if amount == 1 else str(amount) + "x " + item for (item, amount) in self.items_to_check.items()]
-        return {
-            "item_ids": item_ids,
-            "visual_reqs": visual_reqs
-        }
-
-    def find_mandatory_mission(self) -> SC2MOGenMission | None:
-        return None
-
-
-class ItemRuleDataDict(TypedDict):
-    item_ids: dict[int, int]
-    visual_reqs: list[str]
-
-
-@dataclass(slots=True)
-class ItemRuleData:
-    item_ids: dict[int, int]
-    visual_reqs: list[str]
-    was_accessible: bool = False
-
-    def tooltip(self, indents: int, missions: Dict[int, SC2Mission], done_color: str, not_done_color: str) -> str:
-        indent = " ".join("" for _ in range(indents))
-        if len(self.visual_reqs) == 1:
-            return f"Find {self.visual_reqs[0]}"
-        tooltip = f"Find all of these:\n{indent}- "
-        tooltip += f"\n{indent}- ".join(req for req in self.visual_reqs)
-        return tooltip
+        # Combination
+        if self.amount == len(self.missions) + len(self.subrules) + len(self.items):
+            result = ["Satisfy all of:"]
+        else:
+            result = [f"Satisfy {self.amount} of:"]
+        for mission in self.missions:
+            if mission in beaten_missions:
+                result.append(f"{indent}- [color={done_color}]Beat {missions[mission].mission_name}[/color]")
+            else:
+                result.append(f"{indent}- Beat {missions[mission].mission_name}")
+        for subrule in self.subrules:
+            sub_tooltip = subrule.tooltip(indents+4, missions, beaten_missions, received_items, done_color)
+            if subrule.is_accessible(beaten_missions, received_items):
+                result.append(f"- [color={done_color}]{sub_tooltip}[/color]")
+            else:
+                result.append(f"- {sub_tooltip}")
+        for item_code, item_count in self.items.items():
+            item_name = ITEM_ID_TO_NAME.get(item_code, f"Unrecognized item {item_code}")
+            count_str = ""
+            if item_count != 1:
+                count_str = f"{item_count}x "
+            if received_items[item_code] >= item_count:
+                result.append(f"{indent}- [color={done_color}]Find {count_str}{item_name}[/color]")
+            else:
+                result.append(f"{indent}- Find {count_str}{item_name}")
+        return "\n".join(result)
 
     def shows_single_rule(self) -> bool:
-        return len(self.visual_reqs) == 1
+        return len(self.missions) + len(self.subrules) + len(self.items) == 1
 
-    def is_accessible(
-        self, beaten_missions: Set[int], received_items: Dict[int, int]
-    ) -> bool:
-        return all(
-            item in received_items and received_items[item] >= amount
-            for (item, amount) in self.item_ids.items()
-        )
+    def _is_accessible(self, beaten_missions: set[int], received_items: dict[int, int]) -> bool:
+        satisfied = 0
+        for mission in self.missions:
+            if mission in beaten_missions:
+                satisfied += 1
+        for item_code, item_count in self.items.items():
+            if received_items[item_code] >= item_count:
+                satisfied += 1
+        for subrule in self.subrules:
+            if subrule.is_accessible(beaten_missions, received_items):
+                satisfied += 1
+        return satisfied >= self.amount
+
+    def is_accessible(self, beaten_missions: set[int], received_items: dict[int, int]) -> bool:
+        if self._accessible is None:
+            self._accessible = self._is_accessible(beaten_missions, received_items)
+        return self._accessible
+
+    def reset_accessibility_cache(self) -> None:
+        self._accessible = None
+
+    @staticmethod
+    def empty() -> RuleClientData:
+        return EMPTY_ENTRY_RULE
 
 
-RuleDataDict = SubRuleRuleDataDict | CountMissionsRuleDataDict | ItemRuleDataDict
+EMPTY_ENTRY_RULE = RuleClientData()

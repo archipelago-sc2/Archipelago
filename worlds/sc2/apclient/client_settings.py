@@ -142,6 +142,7 @@ def load_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
                 elif value_field.type == st.IColour:
                     expected = "a colour"
                     assert isinstance(value_field.default, st.IColour)
+                    value: st.IColour | st.FColour
                     error, value = st.parse_colour(value_setting.value, value_field.default)
                     if error:
                         logger.warning(error)
