@@ -743,7 +743,7 @@ def _resolve_layout_dict(
 
 
 def _resolve_entry_rule(option_name: str, option_value: dict) -> 'EntryRuleDict':
-    amount: int | None = None
+    amount = -1
 
     VALID_KEYS = {"amount", "scope", "rules", "items"}
     invalid_keys = set(option_value) - VALID_KEYS
@@ -751,19 +751,6 @@ def _resolve_entry_rule(option_name: str, option_value: dict) -> 'EntryRuleDict'
         raise OptionError(
             f"Invalid keys in '{option_name}': {sorted(invalid_keys)}. "
             f"Allowed keys: {sorted(VALID_KEYS)}"
-        )
-
-    VALID_COMBINATIONS = (
-        {"amount", "rules"},
-        {"amount", "scope"},
-        {"rules"},
-        {"scope"},
-        {"items"},
-    )
-    if set(option_value) not in VALID_COMBINATIONS:
-        raise OptionError(
-            f"Invalid key combination in '{option_name}': {list(option_value)}. "
-            f"Expected one of {[sorted(x) for x in VALID_COMBINATIONS]}"
         )
 
     if "amount" in option_value:
@@ -774,6 +761,7 @@ def _resolve_entry_rule(option_name: str, option_value: dict) -> 'EntryRuleDict'
                 f"Expected an integer, got value of {type(parsed_amount).__name__} ('{parsed_amount}')."
             )
         amount = parsed_amount
+    result = {"amount": amount}
     if "scope" in option_value:
         scope: list[str] = []
         # A scope may be a list or a single address
@@ -791,7 +779,7 @@ def _resolve_entry_rule(option_name: str, option_value: dict) -> 'EntryRuleDict'
             raise OptionError(f"'{option_name}.scope' is empty, expected a mission slot or list of mission slots")
         if amount is None:
             amount = -1
-        return {"scope": scope, "amount": amount}
+        result["scope"] = scope
     if "rules" in option_value:
         subrules = [
             _resolve_entry_rule(f"{option_name}.rules[{index}]", subrule_dict)
@@ -800,42 +788,47 @@ def _resolve_entry_rule(option_name: str, option_value: dict) -> 'EntryRuleDict'
         # Make sure sub-rule rules have a specified amount
         if amount is None:
             amount = -1
-        return {"rules": subrules, "amount": amount}
+        result["rules"] = subrules
+    if "items" in option_value:
+        option_items = option_value["items"]
+        if not isinstance(option_items, dict):
+            raise OptionError(errormsg_invalid_type(f"{option_name}.items", option_items, dict))
+        items_result: dict[str, int] = {}
+        for item_name, item_amount in option_items.items():
+            item_name = str(item_name)
+            item_amount = _resolve_potential_range(item_amount, f"{option_name}.items[{item_name}]")
+            if not isinstance(item_amount, int):
+                raise OptionError(errormsg_invalid_type(f"{option_name}.items[{item_name}]", item_amount, int))
+            items_result[item_name] = item_amount
+        items_result = _resolve_item_names(items_result)
 
-    assert "items" in option_value
-    option_items = option_value["items"]
-    if not isinstance(option_items, dict):
-        raise OptionError(errormsg_invalid_type(f"{option_name}.items", option_items, dict))
-    items_result: dict[str, int] = {}
-    for item_name, item_amount in option_items.items():
-        item_name = str(item_name)
-        item_amount = _resolve_potential_range(item_amount, f"{option_name}.items[{item_name}]")
-        if not isinstance(item_amount, int):
-            raise OptionError(errormsg_invalid_type(f"{option_name}.items[{item_name}]", item_amount, int))
-        items_result[item_name] = item_amount
-    items_result = _resolve_item_names(items_result)
-
-    # Check for invalid item names, resolve item amounts based on item quantities
-    invalid_items: list[str] = []
-    for item in items_result:
-        if item not in item_table:
-            if item.casefold() == GENERIC_KEY_NAME or item.casefold().startswith(GENERIC_PROGRESSIVE_KEY_NAME):
-                items_result[item] = max(0, items_result[item])
+        # Check for invalid item names, resolve item amounts based on item quantities
+        invalid_items: list[str] = []
+        for item in items_result:
+            if item not in item_table:
+                if item.casefold() == GENERIC_KEY_NAME or item.casefold().startswith(GENERIC_PROGRESSIVE_KEY_NAME):
+                    items_result[item] = max(0, items_result[item])
+                    continue
+                invalid_items.append(item)
                 continue
-            invalid_items.append(item)
-            continue
-        amount = max(-1, items_result[item])
-        quantity = item_table[item].quantity
-        if amount == -1:
-            final_amount = quantity
-        elif quantity == 0:
-            final_amount = amount
-        else:
-            final_amount = amount
-        items_result[item] = final_amount
-    if invalid_items:
-        raise OptionError(f"Item rule '{option_name}.items' contains invalid item names: {invalid_items}")
-    return {"items": items_result}
+            amount = max(-1, items_result[item])
+            quantity = item_table[item].quantity
+            if amount == -1:
+                final_amount = quantity
+            elif quantity == 0:
+                final_amount = amount
+            else:
+                final_amount = amount
+            items_result[item] = final_amount
+        if invalid_items:
+            raise OptionError(f"Item rule '{option_name}.items' contains invalid item names: {invalid_items}")
+        result["items"] = items_result
+    if len(result) <= 1:
+        raise OptionError(
+            f"Item rule '{option_name}' is empty; "
+            "it requires item requirements or mission requirements or subrules"
+        )
+    return result
 
 
 def _resolve_potential_range(option_value: Any | str, option_name: str) -> Any | int:
