@@ -86,7 +86,7 @@ class EntryRule:
 
         # Mission
         dependent_depths.extend(
-            (mission.min_depth, 'mission')
+            (mission.min_depth + 1, 'mission')
             for mission in beaten_missions.intersection(self.missions)
             if mission.min_depth >= 0
         )
@@ -99,16 +99,15 @@ class EntryRule:
 
         # Item
         if self.items:
-            dependent_depths.extend([(0, 'item')] * len(self.items))
+            dependent_depths.extend([(1, 'item')] * len(self.items))
 
         dependent_depths.sort(key=lambda x: x[0])
         satisfied = dependent_depths[:target_amount]
-        min_depth = len([x for x in satisfied if x[1] != 'item'])
+        min_depth = len([x for x in satisfied if x[1] == 'mission'])
         min_depth = min_depth or 1
         if min_depth < self.min_depth:
             min_depth = self.min_depth
-        # +1 because we are the next step after the dependency's depth
-        return max(satisfied[-1][0] + 1, min_depth)
+        return max(satisfied[-1][0], min_depth)
 
     def get_depth(self, beaten_missions: set[SC2MOGenMission]) -> int:
         """

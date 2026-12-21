@@ -312,8 +312,8 @@ def fill_depths(mission_order: SC2MOGenMissionOrder) -> None:
         while len(cur_missions) > 0:
             mission = cur_missions.pop()
             new_beaten_missions.add(mission)
-            # If the beaten missions at depth X unlock a mission, said mission can be beaten at depth X+1
-            mission.min_depth = mission.entry_rule.get_depth(beaten_missions) + 1
+            # Populate this mission's depth based off its requirements
+            mission.min_depth = mission.entry_rule.get_depth(beaten_missions)
             new_next = [
                 next_mission for next_mission in mission.next if not (
                     next_mission in cur_missions
