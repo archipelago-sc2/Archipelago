@@ -178,6 +178,48 @@ class EntryRule:
 
         return count_rules_and_items
 
+    def is_any_rule(self) -> bool:
+        return self.resolve_amount() == 1
+
+    def is_all_rule(self) -> bool:
+        return self.resolve_amount() == len(self.missions) + len(self.subrules) + len(self.items)
+
+    def simplify(self) -> EntryRule:
+        result = EntryRule(
+            missions=self.missions,
+            items=self.items,
+            subrules=[subrule.simplify() for subrule in self.subrules],
+            amount=self.resolve_amount(),
+        )
+        # Eliminate trivial nesting of singleton subrules
+        if not (result.items or result.missions) and len(result.subrules) == 1:
+            return result.subrules[0]
+        # and(and()) = and()
+        if result.is_all_rule():
+            subrules = {index: subrule for index, subrule in enumerate(result.subrules)}
+            for subrule_index, subrule in enumerate(result.subrules):
+                if subrule.is_all_rule():
+                    result.missions.extend(subrule.missions)
+                    result.subrules.extend(subrule.subrules)
+                    for item_name, item_count in subrule.items.items():
+                        result.items[item_name] = max(result.items.get(item_name, 0), item_count)
+                    del subrules[subrule_index]
+                    result.amount += subrule.resolve_amount()
+            result.subrules = list(subrules.values())
+        # or(or()) = or()
+        if result.is_any_rule():
+            assert result.amount == 1
+            subrules = {index: subrule for index, subrule in enumerate(result.subrules)}
+            for subrule_index, subrule in enumerate(result.subrules):
+                if subrule.is_any_rule():
+                    result.missions.extend(subrule.missions)
+                    result.subrules.extend(subrule.subrules)
+                    for item_name, item_count in subrule.items.items():
+                        result.items[item_name] = min(result.items.get(item_name, 999999), item_count)
+                    del subrules[subrule_index]
+            result.subrules = list(subrules.values())
+        return result
+
     def to_slot_data(self, rule_slot_data: dict[str, 'RuleDataDict']) -> int:
         """
         Serialize the entry rule into slot data.
@@ -189,9 +231,7 @@ class EntryRule:
             return -1
         target_amount = self.resolve_amount()
         max_amount = len(self.missions) + len(self.subrules) + len(self.items)
-        # Eliminate trivial nesting of singleton subrules
-        if len(self.subrules) == 1 and not (self.items or self.missions):
-            return self.subrules[0].to_slot_data(rule_slot_data)
+
         # Mission
         mission_ids = [mission.mission.id for mission in sorted(self.missions, key = lambda mission: mission.min_depth)]
         if mission_ids:

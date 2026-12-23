@@ -135,11 +135,10 @@ def get_mission_order_slot_data(custom_mission_order: 'SC2MissionOrder') -> clie
     campaigns = result["campaigns"]
     layouts = result["layouts"]
     entry_rules = result["entry_rules"]
-    # entry_rule.to_slot_data(entry_rules)
     for campaign_id, campaign in enumerate(custom_mission_order.mission_order_node.campaigns):
         campaign_slot_data: client_data.CampaignSlotDataDict = {
             "name": campaign.get_visual_name(),
-            "entry_rule_id": campaign.entry_rule.to_slot_data(entry_rules),
+            "entry_rule_id": campaign.entry_rule.simplify().to_slot_data(entry_rules),
         }
         if campaign.important_beat_event:
             campaign_slot_data["exits"] = [slot.mission.id for slot in campaign.exits]
@@ -149,7 +148,7 @@ def get_mission_order_slot_data(custom_mission_order: 'SC2MissionOrder') -> clie
             layout_slot_data: client_data.LayoutSlotDataDict = {
                 "name": layout.get_visual_name(),
                 "campaign_id": campaign_id,
-                "entry_rule_id": layout.entry_rule.to_slot_data(entry_rules),
+                "entry_rule_id": layout.entry_rule.simplify().to_slot_data(entry_rules),
                 "missions": missions,
             }
             if layout.important_beat_event:
@@ -169,7 +168,7 @@ def get_mission_order_slot_data(custom_mission_order: 'SC2MissionOrder') -> clie
                     if mission.prev:
                         mission_slot_data["prev_mission_ids"] = [m.mission.id for m in mission.prev]
                     if not mission.entry_rule.is_always_fulfilled():
-                        mission_slot_data["entry_rule_id"] = mission.entry_rule.to_slot_data(entry_rules)
+                        mission_slot_data["entry_rule_id"] = mission.entry_rule.simplify().to_slot_data(entry_rules)
                     if mission.option_victory_cache != 0:
                         mission_slot_data["victory_cache_size"] = mission.option_victory_cache
                     if mission.min_depth > 0:
