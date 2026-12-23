@@ -363,16 +363,21 @@ This defines access restrictions for parts of the mission order.
 These are the available rules:
 ```yaml
 entry_rules:
-  # Beat these things ("Beat rule")
-  - scope: []
   # Beat X amount of missions from these things ("Count rule")
   - scope: []
     amount: -1
   # Find these items ("Item rule")
   - items: {}
+    amount: -1
   # Fulfill X amount of other conditions ("Subrule rule")
   - rules: []
     amount: -1
+  # Rule types can be mixed
+  - amount: 2
+    scope: ['My Campaign/My Layout/0', 'My Campaign/My Layout/1']
+    items: {Key: 1}
+    rules:
+    - items: {Raynor Key: 2}
 ```
 Note that Item rules take both a name and amount for each item (see the example below). In general this rule treats items like the `locked_items` option, including that it will override `excluded_items`, but as a notable difference all items required for Item rules are marked as progression. If multiple Item rules require the same item, the largest required amount will be locked, **not** the sum of all amounts.
 
