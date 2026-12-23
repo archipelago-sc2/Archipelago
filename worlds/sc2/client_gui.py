@@ -583,6 +583,8 @@ class SC2Manager(GameManager):
                 availability_info.beaten_missions,
                 availability_info.received_items,
                 COLOR_TOOLTIP_DONE,
+                ctx.mission_sets_to_names,
+                ctx.settings.client,
             )
             tooltip += rule_tooltip.replace(rule_tooltip[0], rule_tooltip[0].lower(), 1)
             extra_word = "are"

@@ -965,6 +965,7 @@ class SC2Context(CommonContext):
         self.void_duplicate_level: int = -1
         self.nydus_network_level: int = -1
         self.detector_items = DetectorItems.option_disabled
+        self.mission_sets_to_names: dict[frozenset, str] = {}
 
     async def server_auth(self, password_requested: bool = False) -> None:
         self.game = STARCRAFT2
@@ -1235,6 +1236,7 @@ class SC2Context(CommonContext):
                 LocationFlag.PREVENTATIVE: slot_data.get("preventative_locations", PreventativeLocations.default),
             }
             self.plando_locations = slot_data.get("plando_locations", [])
+            self.mission_sets_to_names = generate_mission_sets_to_names(self.custom_mission_order)
 
             self.build_location_to_mission_mapping()
 
@@ -1742,6 +1744,40 @@ def compute_received_items(ctx: SC2Context) -> collections.Counter[int]:
     for network_item in ctx.items_received:
         received_items[network_item.item] += 1
     return received_items
+
+
+def generate_mission_sets_to_names(
+    custom_mission_order: client_data.MissionOrderClientData
+) -> dict[frozenset, str]:
+    """Generate shortened names for groups of missions based on campaigns, layouts, and columns"""
+    mission_sets_to_names: dict[frozenset, str] = {}
+    for campaign_idx, campaign in custom_mission_order.campaigns.items():
+        campaign_missions: set[int] = set()
+        if campaign.name:
+            campaign_name = campaign.name
+        elif len(custom_mission_order.campaigns) == 1:
+            campaign_name = "This campaign"
+        else:
+            campaign_name = f"Campaign {campaign_idx+1}"
+        for layout_index, layout in enumerate(campaign.layouts):
+            if layout.name:
+                layout_name = layout.name
+            elif len(campaign.layouts) == 1:
+                layout_name = campaign_name
+            else:
+                layout_name = f"{campaign_name}/Layout {layout_index+1}"
+            layout_missions: set[int] = set()
+            for column_index, column in enumerate(layout.missions):
+                column_name = f"{layout_name} Column {column_index+1}"
+                column_missions = frozenset(mission.mission_id for mission in column if mission.mission_id >= 0)
+                mission_sets_to_names[column_missions] = column_name
+                layout_missions.update(column_missions)
+            mission_sets_to_names[frozenset(layout_missions)] = layout_name
+            campaign_missions.update(layout_missions)
+        mission_sets_to_names[frozenset(campaign_missions)] = campaign_name
+    for mission_set, name in mission_sets_to_names.items():
+        sc2_logger.info(f"{name}: {sorted(mission_set)}")
+    return mission_sets_to_names
 
 
 def check_mod_install(ctx: SC2Context) -> None:

@@ -56,6 +56,12 @@ class ClientSettings:
     mission_button_text_outline: int = 1
     mission_button_height_pixels: int = 50
     mission_button_spacing_pixels: int = 6
+    max_mission_requirements_to_display: int = field(
+        default=10,
+        metadata={
+            "doc": "If a mission requires more than this many missions in its entry rule, the tooltip will be summarized."
+        }
+    )
 
 
 @dataclass(slots=True)

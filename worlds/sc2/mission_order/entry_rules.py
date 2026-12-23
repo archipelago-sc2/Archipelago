@@ -11,6 +11,7 @@ from BaseClasses import CollectionState
 
 if TYPE_CHECKING:
     from .nodes import SC2MOGenMission
+    from ..apclient.client_settings import ClientSettings
 
 
 def always_true(state: CollectionState) -> bool:
@@ -301,39 +302,75 @@ class RuleClientData:
         beaten_missions: set[int],
         received_items: Counter[int],
         done_color: str,
+        mission_sets_to_names: dict[frozenset, str],
+        client_settings: 'ClientSettings',
     ) -> str:
         if not (self.missions or self.subrules or self.items):
             return ""
+        MAX_MISSIONS = client_settings.max_mission_requirements_to_display
+        INDENT_PER_LEVEL = 4
         indent = " " * indents
+        next_indent = " " * (indents + INDENT_PER_LEVEL)
         if not (self.subrules or self.items):
             # Only mission requirements
             if len(self.missions) == 1:
-                return f"{indent}Beat {missions[self.missions[0]].mission_name}"
+                return f"Beat {missions[self.missions[0]].mission_name}"
             if self.amount == len(self.missions):
-                result = [f"{indent}Beat all of:"]
+                result = [f"Beat all of:"]
             else:
-                result = [f"{indent}Beat {self.amount} of:"]
-            for mission in self.missions:
-                if mission in beaten_missions:
-                    result.append(f"{indent}- [color={done_color}]{missions[mission].mission_name}[/color]")
+                result = [f"Beat {self.amount} of:"]
+            mission_set = frozenset(self.missions)
+            if mission_set in mission_sets_to_names:
+                beaten = len(beaten_missions.intersection(mission_set))
+                result.append(f"{indent}- {mission_sets_to_names[mission_set]} ({beaten}/{len(mission_set)})")
+            else:
+                if len(self.missions) <= MAX_MISSIONS:
+                    missions_to_display = self.missions
+                    display_summary = False
                 else:
-                    result.append(f"{indent}- {missions[mission].mission_name}")
+                    missions_to_display = self.missions[:MAX_MISSIONS-1]
+                    display_summary = True
+                for mission in missions_to_display:
+                    if mission in beaten_missions:
+                        result.append(f"{indent}- [color={done_color}]{missions[mission].mission_name}[/color]")
+                    else:
+                        result.append(f"{indent}- {missions[mission].mission_name}")
+                if display_summary:
+                    remaining_missions = self.missions[len(missions_to_display):]
+                    beaten = len(beaten_missions.intersection(remaining_missions))
+                    result.append(f"{indent}- {len(remaining_missions)} more missions ({beaten} beaten)")
             return "\n".join(result)
 
         if not (self.missions or self.items):
             # Only subrules
             if len(self.subrules) == 1:
-                return self.subrules[0].tooltip(indents, missions, beaten_missions, received_items, done_color)
+                return self.subrules[0].tooltip(
+                    indents,
+                    missions,
+                    beaten_missions,
+                    received_items,
+                    done_color,
+                    mission_sets_to_names,
+                    client_settings,
+                )
             if self.amount == len(self.subrules):
-                result = [f"{indent}Satisfy all of:"]
+                result = [f"Satisfy all of:"]
             else:
-                result = [f"{indent}Satisfy {self.amount} of:"]
+                result = [f"Satisfy {self.amount} of:"]
             for subrule in self.subrules:
-                sub_tooltip = subrule.tooltip(indents+4, missions, beaten_missions, received_items, done_color)
+                sub_tooltip = subrule.tooltip(
+                    indents+INDENT_PER_LEVEL,
+                    missions,
+                    beaten_missions,
+                    received_items,
+                    done_color,
+                    mission_sets_to_names,
+                    client_settings,
+                )
                 if subrule.is_accessible(beaten_missions, received_items):
-                    result.append(f"{' '*(indents+4)}- [color={done_color}]{sub_tooltip.lstrip()}[/color]")
+                    result.append(f"{next_indent}- [color={done_color}]{sub_tooltip}[/color]")
                 else:
-                    result.append(f"{' '*(indents+4)}- {sub_tooltip.lstrip()}")
+                    result.append(f"{next_indent}- {sub_tooltip}")
             return "\n".join(result)
 
         if not (self.missions or self.subrules):
@@ -344,11 +381,11 @@ class RuleClientData:
                 count_str = ""
                 if item_count != 1:
                     count_str = f"{item_count}x "
-                return f"{indent}Find {count_str}{item_name}"
+                return f"Find {count_str}{item_name}"
             if self.amount == len(self.items):
-                result = [f"{indent}Find all of:"]
+                result = [f"Find all of:"]
             else:
-                result = [f"{indent}Find {self.amount} of:"]
+                result = [f"Find {self.amount} of:"]
             for item_code, item_count in self.items.items():
                 item_name = ITEM_ID_TO_NAME.get(item_code, f"Unrecognized item {item_code}")
                 count_str = ""
@@ -365,17 +402,40 @@ class RuleClientData:
             result = ["Satisfy all of:"]
         else:
             result = [f"Satisfy {self.amount} of:"]
-        for mission in self.missions:
-            if mission in beaten_missions:
-                result.append(f"{indent}- [color={done_color}]Beat {missions[mission].mission_name}[/color]")
+        mission_set = frozenset(self.missions)
+        if mission_set in mission_sets_to_names:
+            beaten = len(beaten_missions.intersection(mission_set))
+            result.append(f"{indent}- {mission_sets_to_names[mission_set]} ({beaten}/{len(mission_set)})")
+        else:
+            if len(self.missions) <= MAX_MISSIONS:
+                missions_to_display = self.missions
+                display_summary = False
             else:
-                result.append(f"{indent}- Beat {missions[mission].mission_name}")
+                missions_to_display = self.missions[:MAX_MISSIONS-1]
+                display_summary = True
+            for mission in missions_to_display:
+                if mission in beaten_missions:
+                    result.append(f"{indent}- [color={done_color}]Beat {missions[mission].mission_name}[/color]")
+                else:
+                    result.append(f"{indent}- Beat {missions[mission].mission_name}")
+            if display_summary:
+                remaining_missions = self.missions[len(missions_to_display):]
+                beaten = len(beaten_missions.intersection(remaining_missions))
+                result.append(f"{indent}- {len(remaining_missions)} more missions ({beaten} beaten)")
         for subrule in self.subrules:
-            sub_tooltip = subrule.tooltip(indents+4, missions, beaten_missions, received_items, done_color)
+            sub_tooltip = subrule.tooltip(
+                indents+INDENT_PER_LEVEL,
+                missions,
+                beaten_missions,
+                received_items,
+                done_color,
+                mission_sets_to_names,
+                client_settings,
+            )
             if subrule.is_accessible(beaten_missions, received_items):
-                result.append(f"- [color={done_color}]{sub_tooltip}[/color]")
+                result.append(f"{indent}- [color={done_color}]{sub_tooltip}[/color]")
             else:
-                result.append(f"- {sub_tooltip}")
+                result.append(f"{indent}- {sub_tooltip}")
         for item_code, item_count in self.items.items():
             item_name = ITEM_ID_TO_NAME.get(item_code, f"Unrecognized item {item_code}")
             count_str = ""
