@@ -125,9 +125,13 @@ def resolve_unlocks(mission_order: SC2MOGenMissionOrder) -> None:
                 }
                 mission.entry_rule = _dict_to_entry_rule(mission_order, entry_rule, mission)
                 # Manually make a rule for prev missions
+
                 if len(mission.prev) > 0:
-                    mission.entry_rule.amount += 1
-                    mission.entry_rule.subrules.append(EntryRule(missions=mission.prev, amount=1))
+                    new_entry_rule = EntryRule(missions=mission.prev, amount=1)
+                    if mission.entry_rule.is_always_fulfilled():
+                        mission.entry_rule = new_entry_rule
+                    else:
+                        mission.entry_rule = EntryRule(subrules=[mission.entry_rule, new_entry_rule])
 
 
 def _dict_to_entry_rule(
