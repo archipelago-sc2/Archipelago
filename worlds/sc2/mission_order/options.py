@@ -761,7 +761,7 @@ def _resolve_entry_rule(option_name: str, option_value: dict) -> 'EntryRuleDict'
                 f"Expected an integer, got value of {type(parsed_amount).__name__} ('{parsed_amount}')."
             )
         amount = parsed_amount
-    result = {"amount": amount}
+    result: 'EntryRuleDict' = {"amount": amount}
     if "scope" in option_value:
         scope: list[str] = []
         # A scope may be a list or a single address

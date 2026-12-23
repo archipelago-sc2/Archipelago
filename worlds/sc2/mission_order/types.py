@@ -5,47 +5,19 @@ Types used throughout the mission order package.
 from typing import TypedDict, Literal, NotRequired, Required, final
 
 
-@final
-class SubRuleEntryRulePresetDict(TypedDict):
-    rules: list['EntryRulePresetDict']
-    amount: NotRequired[int]  # >= -1
-
-
-@final
-class MissionCountEntryRulePresetDict(TypedDict):
+class EntryRulePresetDict(TypedDict, total=False):
+    amount: int
     scope: str | list[str]
-    amount: NotRequired[int]  # >= -1, default: -1, -1 means all
-
-
-@final
-class ItemsEntryRuleDict(TypedDict):
+    rules: list['EntryRulePresetDict']
     items: dict[str, int]
 
 
-EntryRulePresetDict = (
-    SubRuleEntryRulePresetDict
-    | MissionCountEntryRulePresetDict
-    | ItemsEntryRuleDict
-)
-
-
-@final
-class SubRuleEntryRuleDict(TypedDict):
-    rules: list['EntryRuleDict']
-    amount: int  # >= 0
-
-
-@final
-class MissionCountEntryRuleDict(TypedDict):
+class EntryRuleDict(TypedDict, total=False):
+    amount: int
     scope: list[str]
-    amount: int  # >= 0
+    rules: list['EntryRuleDict']
+    items: dict[str, int]
 
-
-EntryRuleDict = (
-    SubRuleEntryRuleDict
-    | MissionCountEntryRuleDict
-    | ItemsEntryRuleDict
-)
 
 DifficultyType = Literal["relative", "starter", "easy", "medium", "hard", "very hard"]
 
