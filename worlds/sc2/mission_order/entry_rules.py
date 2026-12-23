@@ -134,7 +134,20 @@ class EntryRule:
         subrules = [rule.to_lambda(player) for rule in self.subrules]
 
         if not subrules:
-            return lambda state: state.has_all_counts(item_counts, player)
+            if target_amount == len(item_counts):
+                def all_items_entry_rule(state: CollectionState) -> bool:
+                    return state.has_all_counts(item_counts, player)
+                return all_items_entry_rule
+            else:
+                def item_count_entry_rule(state: CollectionState) -> bool:
+                    count = 0
+                    for item_name, item_count in item_counts.items():
+                        if state.has(item_name, player, item_count):
+                            count += 1
+                            if count >= target_amount:
+                                return True
+                    return False
+                return item_count_entry_rule
         elif not item_counts:
             if len(subrules) == 1:
                 return subrules[0]
