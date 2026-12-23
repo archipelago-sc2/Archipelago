@@ -189,6 +189,9 @@ class EntryRule:
             return -1
         target_amount = self.resolve_amount()
         max_amount = len(self.missions) + len(self.subrules) + len(self.items)
+        # Eliminate trivial nesting of singleton subrules
+        if len(self.subrules) == 1 and not (self.items or self.missions):
+            return self.subrules[0].to_slot_data(rule_slot_data)
         # Mission
         mission_ids = [mission.mission.id for mission in sorted(self.missions, key = lambda mission: mission.min_depth)]
         if mission_ids:
