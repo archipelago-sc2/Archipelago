@@ -138,7 +138,7 @@ def parse_slot_data(slot_data: MissionOrderSlotDataDict) -> MissionOrderClientDa
         )
         result.campaigns[int(campaign_id)] = campaign
     for layout_id, layout_data in slot_data["layouts"].items():
-        entry_rule_id = campaign_data.get("entry_rule_id", -1)
+        entry_rule_id = layout_data.get("entry_rule_id", -1)
         if entry_rule_id == -1:
             entry_rule = RuleClientData.empty()
         else:
@@ -155,7 +155,7 @@ def parse_slot_data(slot_data: MissionOrderSlotDataDict) -> MissionOrderClientDa
         for column_data in layout_data["missions"]:
             layout.missions.append([])
             for mission_data in column_data:
-                entry_rule_id = campaign_data.get("entry_rule_id", -1)
+                entry_rule_id = mission_data.get("entry_rule_id", -1)
                 if entry_rule_id == -1:
                     entry_rule = RuleClientData.empty()
                 else:
