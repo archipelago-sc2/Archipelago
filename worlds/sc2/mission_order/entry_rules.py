@@ -291,9 +291,9 @@ class RuleClientData:
             for subrule in self.subrules:
                 sub_tooltip = subrule.tooltip(indents+4, missions, beaten_missions, received_items, done_color)
                 if subrule.is_accessible(beaten_missions, received_items):
-                    result.append(f"- [color={done_color}]{sub_tooltip}[/color]")
+                    result.append(f"{' '*(indents+4)}- [color={done_color}]{sub_tooltip.lstrip()}[/color]")
                 else:
-                    result.append(f"- {sub_tooltip}")
+                    result.append(f"{' '*(indents+4)}- {sub_tooltip.lstrip()}")
             return "\n".join(result)
 
         if not (self.missions or self.subrules):
