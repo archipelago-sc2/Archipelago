@@ -752,7 +752,7 @@ class SC2Manager(GameManager):
         def resolve_rule_to_items(rule: RuleClientData) -> Counter[int]:
             all_items: Counter[int] = Counter()
             if rule.subrules:
-                for sub_rule in rule.sub_rules:
+                for sub_rule in rule.subrules:
                     # Take max of each item across all sub-rules
                     all_items |= resolve_rule_to_items(sub_rule)
             for item_name, item_count in rule.items.items():
