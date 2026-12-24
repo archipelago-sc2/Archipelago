@@ -204,7 +204,8 @@ class EntryRule:
                     for mission in subrule.missions:
                         if mission not in existing_missions:
                             result.missions.append(mission)
-                    result.subrules.extend(subrule.subrules)
+                    for new_subrule in subrule.subrules:
+                        subrules[len(subrules)] = new_subrule
                     for item_name, item_count in subrule.items.items():
                         result.items[item_name] = max(result.items.get(item_name, 0), item_count)
                     del subrules[subrule_index]
@@ -220,7 +221,8 @@ class EntryRule:
                     for mission in subrule.missions:
                         if mission not in existing_missions:
                             result.missions.append(mission)
-                    result.subrules.extend(subrule.subrules)
+                    for new_subrule in subrule.subrules:
+                        subrules[len(subrules)] = new_subrule
                     for item_name, item_count in subrule.items.items():
                         result.items[item_name] = min(result.items.get(item_name, 999999), item_count)
                     del subrules[subrule_index]
