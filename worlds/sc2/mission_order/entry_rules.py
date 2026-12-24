@@ -200,12 +200,15 @@ class EntryRule:
             subrules = {index: subrule for index, subrule in enumerate(result.subrules)}
             for subrule_index, subrule in enumerate(result.subrules):
                 if subrule.is_all_rule():
-                    result.missions.extend(subrule.missions)
+                    existing_missions = set(result.missions)
+                    for mission in subrule.missions:
+                        if mission not in existing_missions:
+                            result.missions.append(mission)
                     result.subrules.extend(subrule.subrules)
                     for item_name, item_count in subrule.items.items():
                         result.items[item_name] = max(result.items.get(item_name, 0), item_count)
                     del subrules[subrule_index]
-                    result.amount += subrule.resolve_amount()
+                    result.amount = len(result.missions) + len(result.subrules) + len(result.items)
             result.subrules = list(subrules.values())
         # or(or()) = or()
         if result.is_any_rule():
@@ -213,7 +216,10 @@ class EntryRule:
             subrules = {index: subrule for index, subrule in enumerate(result.subrules)}
             for subrule_index, subrule in enumerate(result.subrules):
                 if subrule.is_any_rule():
-                    result.missions.extend(subrule.missions)
+                    existing_missions = set(result.missions)
+                    for mission in subrule.missions:
+                        if mission not in existing_missions:
+                            result.missions.append(mission)
                     result.subrules.extend(subrule.subrules)
                     for item_name, item_count in subrule.items.items():
                         result.items[item_name] = min(result.items.get(item_name, 999999), item_count)
