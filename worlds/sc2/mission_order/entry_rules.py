@@ -484,4 +484,4 @@ class RuleClientData:
         return EMPTY_ENTRY_RULE
 
 
-EMPTY_ENTRY_RULE = RuleClientData()
+EMPTY_ENTRY_RULE = RuleClientData(missions=(), subrules=())  # type: ignore[arg-type]
