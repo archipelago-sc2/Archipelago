@@ -17,10 +17,7 @@ from Options import (
 from Utils import get_fuzzy_results
 from BaseClasses import PlandoOptions
 from .item import item_names, item_tables, item_groups
-from .mission_tables import (
-    SC2Campaign, SC2Mission, lookup_name_to_mission, MissionPools, get_missions_with_any_flags_in_list,
-    campaign_mission_table, SC2Race, MissionFlag
-)
+from .mission_tables import SC2Campaign, SC2Mission, SC2Race, MissionFlag
 from . import locations
 from .mission_groups import mission_groups, MissionGroupNames
 from .mission_order.options import CustomMissionOrder
@@ -475,12 +472,18 @@ class ShuffleCampaigns(DefaultOnToggle):
     display_name = "Shuffle Campaigns"
 
 
-class ShuffleNoBuild(DefaultOnToggle):
+NO_BUILD_MISSION_COUNT = len([mission for mission in SC2Mission if MissionFlag.NoBuild in mission.flags])
+
+
+class ShuffleNoBuild(Range):
     """
-    Determines if the no-build missions are included in the shuffle.
-    If turned off, the no-build missions will not appear. Has no effect for Vanilla mission order.
+    Sets how many no-build missions can be included in the shuffle, picked at random.
+    0 removes all no-build missions. Has no effect for Vanilla mission order.
     """
-    display_name = "Shuffle No-Build Missions"
+    display_name = "No-Build Missions"
+    range_start = 0
+    range_end = NO_BUILD_MISSION_COUNT
+    default = NO_BUILD_MISSION_COUNT
 
 
 class StarterUnit(Choice):
@@ -658,11 +661,22 @@ class GenericUpgradeItems(Choice):
     option_bundle_all = 3
 
 
-class VanillaItemsOnly(Toggle):
-    """If turned on, the item pool is limited only to items that appear in the main 3 vanilla campaigns.
-    Weapon/Armor upgrades are unaffected; use max_upgrade_level to control maximum level.
+class VanillaItemsOnly(Choice):
+    """Restricts the item pool to content from Wings of Liberty, Heart of the Swarm and Legacy of the Void.
+    Disabled: No vanilla restrictions.
+    Vanilla Items: Restrict units and upgrades to vanilla items.
+    Vanilla Units: Restrict units, morphs, mercenaries and buildings to vanilla ones. All applicable upgrades remain available.
+    Weapon/Armor upgrades and Nova Equipment are unaffected; use max_upgrade_level to control maximum level of upgrades.
     Locked Items may override these exclusions."""
     display_name = "Vanilla Items Only"
+    option_disabled = 0
+    option_vanilla_items = 1
+    option_vanilla_units = 2
+    default = option_disabled
+
+    # Preserve YAML values accepted by the former toggle
+    alias_false = alias_off = alias_no = alias_none = alias_null = alias_0 = option_disabled
+    alias_true = alias_on = alias_yes = alias_enabled = alias_1 = option_vanilla_items
 
 
 class ExcludeOverpoweredItems(Toggle):
@@ -2193,9 +2207,6 @@ def get_disabled_flags(world: 'SC2World') -> MissionFlag:
         (MissionFlag.Terran | MissionFlag.Zerg | MissionFlag.Protoss)
         ^ functools.reduce(lambda a, b: a | b, [race.get_mission_flag() for race in get_enabled_races(world)])
     )
-    # filter out no-build missions
-    if not world.options.shuffle_no_build.value:
-        excluded |= MissionFlag.NoBuild
     raceswap_option = world.options.enable_race_swap.value
     if raceswap_option == EnableRaceSwapVariants.option_disabled:
         excluded |= MissionFlag.RaceSwap
@@ -2203,46 +2214,6 @@ def get_disabled_flags(world: 'SC2World') -> MissionFlag:
         excluded |= MissionFlag.HasRaceSwap
     # TODO: add more flags to potentially exclude once we have a way to get that from the player
     return MissionFlag(excluded)
-
-
-def get_excluded_missions(world: 'SC2World') -> set[SC2Mission]:
-    mission_order_type = world.options.mission_order.value
-    excluded_mission_names = world.options.excluded_missions.value
-    disabled_campaigns = get_disabled_campaigns(world)
-    disabled_flags = get_disabled_flags(world)
-
-    excluded_missions: set[SC2Mission] = set([lookup_name_to_mission[name] for name in excluded_mission_names])
-
-    # Excluding Very Hard missions depending on options
-    if (mission_order_type != MissionOrder.option_vanilla and
-        (
-            world.options.exclude_very_hard_missions == ExcludeVeryHardMissions.option_true
-            or (
-                world.options.exclude_very_hard_missions == ExcludeVeryHardMissions.option_default
-                and (
-                    (
-                        mission_order_type in dynamic_mission_orders
-                        and world.options.maximum_campaign_size < 20
-                    )
-                    or mission_order_type == MissionOrder.option_mini_campaign
-                )
-            )
-        )
-    ):
-        excluded_missions = excluded_missions.union(
-            [mission for mission in SC2Mission if
-             mission.pool == MissionPools.VERY_HARD and mission.campaign != SC2Campaign.EPILOGUE]
-        )
-    # Omitting missions with flags we don't want
-    if disabled_flags:
-        excluded_missions = excluded_missions.union(get_missions_with_any_flags_in_list(disabled_flags))
-    # Omitting missions not in enabled campaigns
-    for campaign in disabled_campaigns:
-        excluded_missions = excluded_missions.union(campaign_mission_table[campaign])
-
-    # Exclusions for race_swap: pick_one are handled during mission order generation
-
-    return excluded_missions
 
 
 def is_mission_in_soa_presence(

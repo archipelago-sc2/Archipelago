@@ -111,6 +111,8 @@ class SC2MOGenMissionPools:
             for mission_id in self.master_list
             if lookup_id_to_mission[mission_id].campaign == campaign
         ]
+        if self.exclude_mission_variants_on_pull:
+            return len({lookup_id_to_mission[mission_id].map_file for mission_id in allowed_missions})
         return len(allowed_missions)
 
     def move_mission(self, mission: SC2Mission, old_diff: Difficulty, new_diff: Difficulty) -> None:
