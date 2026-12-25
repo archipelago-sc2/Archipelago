@@ -644,6 +644,28 @@ def _create_region(
 ########################
 
 
+STORY_HEROES = {
+    SC2Mission.GHOST_OF_A_CHANCE: HeroFlag.NOVA,
+    SC2Mission.THE_INFINITE_CYCLE: HeroFlag.ARTANIS,
+    SC2Mission.TEMPLAR_S_RETURN: HeroFlag.ARTANIS,
+}
+
+
+def mission_heroes(mission: SC2Mission, presence: dict[SC2Mission, HeroFlag],
+                   replacements: HeroFlag = HeroFlag.NONE) -> HeroFlag:
+    if MissionFlag.HeroSystemUnsupported not in mission.flags:
+        return presence.get(mission, HeroFlag.NONE)
+    # Scripted missions ignore generic placement but can retain another hero (e.g. Kerrigan).
+    heroes = STORY_HEROES.get(mission, HeroFlag.NONE) & replacements
+    if MissionFlag.Nova in mission.flags:
+        heroes |= HeroFlag.NOVA
+    if MissionFlag.Kerrigan in mission.flags:
+        heroes |= HeroFlag.KERRIGAN
+    if MissionFlag.Artanis in mission.flags:
+        heroes |= HeroFlag.ARTANIS
+    return heroes
+
+
 def initialize_hero_presence(world: 'SC2World', mission_order: SC2MOGenMissionOrder) -> None:
     campaign_hero_presence = _calculate_hero_presence(
         world.options.hero_presence.value,
@@ -802,7 +824,7 @@ def flag_hero_tech(
         SOLO_HERO_MISSIONS = [
             mission for mission in SC2Mission
             if (MissionFlag.HeroSystemUnsupported & mission.flags)
-            and ((MissionFlag.Nova|MissionFlag.Kerrigan|MissionFlag.Artanis) & mission.flags)
+            and mission_heroes(mission, world.hero_presence, world.logic.story_hero_replacements)
         ]
         for x in [
             # Nova
@@ -843,6 +865,11 @@ def flag_hero_tech(
         for mission_slot in missions:
             mission_data = mission_slot.mission
             heroes = world.hero_presence.get(mission_data, HeroFlag.NONE)
+            if mission_data in STORY_HEROES:
+                heroes = mission_heroes(mission_data, world.hero_presence, world.logic.story_hero_replacements)
+            # Custom layouts can force Templar's Return into a starting slot.
+            if depth == 0 and mission_data == SC2Mission.TEMPLAR_S_RETURN and heroes & HeroFlag.ARTANIS:
+                world.logic.grant_hero_items.add(mission_data)
             # Grant hero items if the HeroStartTech flag is set and the mission is in the first 3
             if (
                 depth == 0

@@ -14,6 +14,7 @@ from .options import (
     TwoStartPositions, KeyMode, EnableMissionRaceBalancing, EnableRaceSwapVariants,
     WarCouncilNerfs, GrantStoryTech
 )
+from .tables import HeroFlag
 from .mission_order.options import CustomMissionOrder
 from .mission_order.mission_order import SC2MissionOrder
 from .mission_order.nodes import SC2MOGenMissionOrder
@@ -112,14 +113,9 @@ def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None
     if enabled_campaigns == {SC2Campaign.PROPHECY}:
         pools.move_mission(SC2Mission.A_SINISTER_TURN, Difficulty.MEDIUM, Difficulty.EASY)
 
-    # # TODO (Snarky): Make work with Hero Presence
-    # # Don't start on Ghost of a Chance if it will require Nova items
-    # if (grant_story_tech != GrantStoryTech.option_grant
-    #     and not nova_items_granted
-    #     and NovaPresenceOptions.GHOST_OF_A_CHANCE in world.options.nova_presence
-    # ):
-    #     # Using NCO tech for this mission that must be acquired
-    #     pools.move_mission(SC2Mission.GHOST_OF_A_CHANCE, Difficulty.STARTER, Difficulty.MEDIUM)
+    assert world.logic is not None
+    if grant_story_tech != GrantStoryTech.option_grant and world.logic.story_hero_replacements & HeroFlag.NOVA:
+        pools.move_mission(SC2Mission.GHOST_OF_A_CHANCE, Difficulty.STARTER, Difficulty.MEDIUM)
 
     # Cement Prophecy's mission order if it is the only campaign
     if (enabled_campaigns == {SC2Campaign.PROLOGUE}
@@ -135,6 +131,8 @@ def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None
         pools.move_mission(SC2Mission.ENEMY_WITHIN_T, Difficulty.EASY, Difficulty.STARTER)
         pools.move_mission(SC2Mission.ENEMY_WITHIN_P, Difficulty.EASY, Difficulty.STARTER)
         pools.move_mission(SC2Mission.TEMPLAR_S_RETURN, Difficulty.MEDIUM, Difficulty.STARTER)
+    elif not war_council_nerfs and not (world.logic.story_hero_replacements & HeroFlag.ARTANIS):
+        pools.move_mission(SC2Mission.TEMPLAR_S_RETURN, Difficulty.MEDIUM, Difficulty.STARTER)
     if grant_story_tech == GrantStoryTech.option_grant:
         # Additional starter mission if player is granted story tech, or Nova only appears in no-builds
         pools.move_mission(SC2Mission.THE_ESCAPE, Difficulty.MEDIUM, Difficulty.STARTER)
@@ -149,17 +147,11 @@ def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None
         # fallback to Medium before Starter
         pools.move_mission(SC2Mission.THE_ESCAPE, Difficulty.MEDIUM, Difficulty.EASY)
         pools.move_mission(SC2Mission.IN_THE_ENEMY_S_SHADOW, Difficulty.MEDIUM, Difficulty.EASY)
-    if not war_council_nerfs or grant_story_tech == GrantStoryTech.option_grant:
-        pools.move_mission(SC2Mission.TEMPLAR_S_RETURN, Difficulty.MEDIUM, Difficulty.STARTER)
     if grant_story_tech == GrantStoryTech.option_grant and grant_story_levels:
         # The player has, all the stuff he needs, provided under these settings
         pools.move_mission(SC2Mission.SUPREME, Difficulty.MEDIUM, Difficulty.STARTER)
         pools.move_mission(SC2Mission.THE_INFINITE_CYCLE, Difficulty.HARD, Difficulty.STARTER)
         pools.move_mission(SC2Mission.CONVICTION, Difficulty.MEDIUM, Difficulty.STARTER)
-    # if  (grant_story_tech != GrantStoryTech.option_grant and not nova_items_granted
-    #     and NovaPresenceOptions.GHOST_OF_A_CHANCE in world.options.nova_presence):
-    #     # Using NCO tech for this mission that must be acquired
-    #     pools.move_mission(SC2Mission.GHOST_OF_A_CHANCE, Difficulty.STARTER, Difficulty.MEDIUM)
     if world.options.take_over_ai_allies.value == TakeOverAIAllies.option_true:
         pools.move_mission(SC2Mission.HARBINGER_OF_OBLIVION, Difficulty.MEDIUM, Difficulty.STARTER)
 

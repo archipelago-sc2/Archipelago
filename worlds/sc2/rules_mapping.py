@@ -483,12 +483,24 @@ LOCATION_TO_RULE: dict[Sc2Location, ProtoRule] = {
     # Sc2Location.BREAKOUT_SIEGE_TANK_PRISON: ProtoRule(),
     # Sc2Location.BREAKOUT_FIRST_CHECKPOINT: ProtoRule(),
     # Sc2Location.BREAKOUT_SECOND_CHECKPOINT: ProtoRule(),
-    # Sc2Location.GHOST_OF_A_CHANCE_VICTORY: ProtoRule(),
-    # Sc2Location.GHOST_OF_A_CHANCE_TERRAZINE_TANK: ProtoRule(),
-    # Sc2Location.GHOST_OF_A_CHANCE_JORIUM_STOCKPILE: ProtoRule(),
-    # Sc2Location.GHOST_OF_A_CHANCE_FIRST_ISLAND_SPECTRES: ProtoRule(),
-    # Sc2Location.GHOST_OF_A_CHANCE_SECOND_ISLAND_SPECTRES: ProtoRule(),
-    # Sc2Location.GHOST_OF_A_CHANCE_THIRD_ISLAND_SPECTRES: ProtoRule(),
+    Sc2Location.GHOST_OF_A_CHANCE_VICTORY: ProtoRule(
+        rule=SC2Logic.ghost_of_a_chance_requirement, hard_rule=SC2Logic.ghost_of_a_chance_requirement,
+    ),
+    Sc2Location.GHOST_OF_A_CHANCE_TERRAZINE_TANK: ProtoRule(
+        rule=SC2Logic.ghost_of_a_chance_requirement, hard_rule=SC2Logic.ghost_of_a_chance_requirement,
+    ),
+    Sc2Location.GHOST_OF_A_CHANCE_JORIUM_STOCKPILE: ProtoRule(
+        rule=SC2Logic.ghost_of_a_chance_requirement, hard_rule=SC2Logic.ghost_of_a_chance_requirement,
+    ),
+    Sc2Location.GHOST_OF_A_CHANCE_FIRST_ISLAND_SPECTRES: ProtoRule(
+        rule=SC2Logic.ghost_of_a_chance_requirement, hard_rule=SC2Logic.ghost_of_a_chance_requirement,
+    ),
+    Sc2Location.GHOST_OF_A_CHANCE_SECOND_ISLAND_SPECTRES: ProtoRule(
+        rule=SC2Logic.ghost_of_a_chance_requirement, hard_rule=SC2Logic.ghost_of_a_chance_requirement,
+    ),
+    Sc2Location.GHOST_OF_A_CHANCE_THIRD_ISLAND_SPECTRES: ProtoRule(
+        rule=SC2Logic.ghost_of_a_chance_requirement, hard_rule=SC2Logic.ghost_of_a_chance_requirement,
+    ),
     Sc2Location.THE_GREAT_TRAIN_ROBBERY_VICTORY: ProtoRule(aa_min=AA_BASIC, rule=SC2Logic.terran_great_train_robbery_train_stopper),
     Sc2Location.THE_GREAT_TRAIN_ROBBERY_NORTH_DEFILER: ProtoRule(flags=FLAG_NO_LOGIC_TRACKS),
     Sc2Location.THE_GREAT_TRAIN_ROBBERY_MID_DEFILER: ProtoRule(flags=FLAG_NO_LOGIC_TRACKS),

@@ -24,7 +24,7 @@ from .mission_tables import (
 from . import locations
 from .mission_groups import mission_groups, MissionGroupNames
 from .mission_order.options import CustomMissionOrder
-from .tables import HeroOptions, StabilityOptions, mutators
+from .tables import HeroFlag, HeroOptions, StabilityOptions, mutators
 
 if TYPE_CHECKING:
     from worlds.AutoWorld import World
@@ -1129,6 +1129,36 @@ class GrantStoryLevels(Choice):
     option_minimum = 2
     default = option_minimum
 
+
+class StoryHeroReplacements(Choice):
+    """
+    Choose which versions of Nova and Artanis appear in no-build story missions.
+    Nova appears in Ghost of a Chance. Artanis appears in The Infinite Cycle
+    and the final section of Templar's Return.
+
+    Off: Keep both original campaign heroes.
+    On: Use both Archipelago heroes regardless of Enabled Heroes.
+    Auto: Use the Archipelago version of each hero listed in Enabled Heroes.
+    """
+    display_name = "Story Hero Replacements"
+    option_off = 0
+    option_on = 1
+    option_auto = 2
+    default = option_off
+
+    def resolve(self, enabled_heroes: set[str]) -> HeroFlag:
+        if self.value == self.option_off:
+            return HeroFlag.NONE
+        if self.value == self.option_on:
+            return HeroFlag.NOVA | HeroFlag.ARTANIS
+        result = HeroFlag.NONE
+        if HeroOptions.NOVA in enabled_heroes:
+            result |= HeroFlag.NOVA
+        if HeroOptions.ARTANIS in enabled_heroes:
+            result |= HeroFlag.ARTANIS
+        return result
+
+
 class EnabledHeroes(OptionSet):
     """
     Determines the Heroes used in missions
@@ -1966,6 +1996,7 @@ class Starcraft2Options(PerGameCommonOptions):
     nova_max_weapons: NovaMaxWeapons
     nova_max_gadgets: NovaMaxGadgets
     enabled_heroes: EnabledHeroes
+    story_hero_replacements: StoryHeroReplacements
     hero_presence: HeroPresence
     kerrigan_presence: KerriganPresence
     nova_presence: NovaPresence

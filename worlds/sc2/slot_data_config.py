@@ -42,6 +42,7 @@ class Sc2SlotDataDict(TypedDict, total=False):
     spear_of_adun_passive_ability_presence: int
     spear_of_adun_passive_present_in_no_build: int
     hero_presence: dict[str, int]
+    story_hero_replacements: int
     grant_hero_items: list[int]
     difficulty_damage_modifier: int
 
@@ -133,6 +134,7 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
 
         "plando_locations": locations.get_plando_locations(world),
         "hero_presence": pack_hero_presence(world.hero_presence),
+        "story_hero_replacements": int(world.logic.story_hero_replacements),
         "grant_hero_items": [mission.id for mission in world.logic.grant_hero_items],
         "final_mission_ids": world.custom_mission_order.get_final_mission_ids(),
         "custom_mission_order": world.custom_mission_order.get_slot_data(),

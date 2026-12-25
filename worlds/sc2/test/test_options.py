@@ -3,7 +3,7 @@ import unittest
 from ..mission_order.generation import (
     _apply_hero_presence_override, _calculate_hero_presence, _calculate_mission_hero_presence
 )
-from ..client import SC2Context
+from ..client import SC2Context, StarcraftClientProcessor
 from .. import options
 from ..item import item_parents
 from ..mission_tables import SC2Campaign, SC2Mission, SC2Race
@@ -11,6 +11,29 @@ from ..tables import HeroFlag
 
 
 class TestOptions(unittest.TestCase):
+
+    def test_story_hero_command(self) -> None:
+        from unittest.mock import patch
+
+        context = SC2Context.__new__(SC2Context)
+        context.base_story_hero_replacements = HeroFlag.ARTANIS
+        processor = StarcraftClientProcessor(context)
+        with patch.object(processor, "output"):
+            for command, expected in [
+                ("vanilla", 0), ("nova", 2), ("Artanis", 4), ("both", 6),
+                ("invalid", 6), ("reset", 4),
+            ]:
+                processor("/story_hero_replacements " + command)
+                self.assertEqual(context.story_hero_replacements, expected)
+
+    def test_story_hero_choices(self) -> None:
+        choice = options.StoryHeroReplacements
+        self.assertEqual(choice.default, choice.option_off)
+        for value, expected in [
+            ("off", choice.option_off), (False, choice.option_off),
+            ("on", choice.option_on), (True, choice.option_on), ("auto", choice.option_auto),
+        ]:
+            self.assertEqual(choice.from_any(value).value, expected)
 
     def test_unpack_hero_presence_mission_overrides_campaign_regardless_of_order(self) -> None:
         context = SC2Context.__new__(SC2Context)

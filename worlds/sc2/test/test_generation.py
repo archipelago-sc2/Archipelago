@@ -1080,75 +1080,83 @@ class TestItemFiltering(Sc2SetupTestBase):
         }
         self.assertDictEqual(expected_result, upgrade_item_counts)
 
-    # Ghost of a Chance NCO Nova disabled for now
-    #
-    # def test_ghost_of_a_chance_generates_without_nco(self) -> None:
-    #     world_options = {
-    #         **self.TERRAN_CAMPAIGNS,
-    #         'mission_order': MissionOrder.option_custom,
-    #         'nova_presence': {NovaPresenceOptions.GHOST_OF_A_CHANCE_AUTO},
-    #         'custom_mission_order': {
-    #             'test': {
-    #                 'type': 'column',
-    #                 'size': 1,
-    #                 'mission_pool': [
-    #                     SC2Mission.GHOST_OF_A_CHANCE.mission_name
-    #                 ]
-    #             }
-    #         }
-    #     }
+    def test_story_hero_replacements(self) -> None:
+        for mode, heroes, expected in [
+            ("off", {"Nova", "Artanis"}, 0),
+            ("on", set(), 6),
+            ("auto", {"Kerrigan"}, 0),
+            ("auto", {"Nova"}, 2),
+            ("auto", {"Artanis"}, 4),
+            ("auto", {"Nova", "Artanis"}, 6),
+        ]:
+            with self.subTest(mode=mode, heroes=heroes):
+                self.generate_world({
+                    **self.ALL_CAMPAIGNS,
+                    "mission_order": MissionOrder.option_custom,
+                    "enabled_heroes": heroes,
+                    "story_hero_replacements": mode,
+                    "grant_story_tech": options.GrantStoryTech.option_grant,
+                    "custom_mission_order": {"test": {
+                        "type": "column", "size": 3,
+                        "mission_pool": [SC2Mission.GHOST_OF_A_CHANCE.mission_name,
+                                         SC2Mission.THE_INFINITE_CYCLE.mission_name,
+                                         SC2Mission.TEMPLAR_S_RETURN.mission_name],
+                    }},
+                })
+                slot = self.world.fill_slot_data()
+                self.assertEqual(slot["story_hero_replacements"], expected)
+                self.assertEqual(SC2Mission.GHOST_OF_A_CHANCE.id in slot["grant_hero_items"], bool(expected & 2))
+                self.assertEqual(SC2Mission.TEMPLAR_S_RETURN.id in slot["grant_hero_items"], bool(expected & 4))
 
-    #     self.generate_world(world_options)
-    #     itempool = [item.name for item in self.multiworld.itempool]
+    def test_templars_return_starting_tech(self) -> None:
+        from ..regions import adjust_mission_pools, Difficulty, SC2MOGenMissionPools
 
-    #     self.assertNotIn(item_names.NOVA_C20A_CANISTER_RIFLE, itempool)
-    #     self.assertNotIn(item_names.NOVA_DOMINATION, itempool)
+        mission = SC2Mission.TEMPLAR_S_RETURN
+        order = [mission, SC2Mission.LIBERATION_DAY, SC2Mission.THE_ESCAPE,
+                 SC2Mission.SUPREME, SC2Mission.RENDEZVOUS]
+        for mode, tech, starter, granted in [
+            ("off", "no_grant", True, False),
+            ("on", "no_grant", False, True),
+            ("on", "grant", True, True),
+        ]:
+            with self.subTest(mode=mode, tech=tech):
+                self.seed = 0
+                self.generate_world({
+                    **self.ALL_CAMPAIGNS,
+                    "mission_order": MissionOrder.option_custom,
+                    "story_hero_replacements": mode,
+                    "grant_story_tech": tech,
+                    "war_council_nerfs": False,
+                    "required_tactics": RequiredTactics.option_basic,
+                    "custom_mission_order": {"test": {
+                        "type": "column", "size": len(order),
+                        "missions": [{"index": i, "mission_pool": [m.mission_name]} for i, m in enumerate(order)],
+                    }},
+                })
+                pools = SC2MOGenMissionPools(False)
+                adjust_mission_pools(self.world, pools)
+                self.assertEqual(mission.id in pools.difficulty_pools[Difficulty.STARTER], starter)
+                self.assertEqual(mission.id in self.world.fill_slot_data()["grant_hero_items"], granted)
+                self.fill_after_generation()
+                self.assertTrue(self.multiworld.can_beat_game())
 
-    # def test_ghost_of_a_chance_generates_using_nco_nova(self) -> None:
-    #     world_options = {
-    #         **self.TERRAN_CAMPAIGNS,
-    #         'mission_order': MissionOrder.option_custom,
-    #         'nova_presence': {NovaPresenceOptions.GHOST_OF_A_CHANCE, NovaPresenceOptions.NCO_TERRAN},
-    #         'custom_mission_order': {
-    #             'test': {
-    #                 'type': 'column',
-    #                 'size': 3,
-    #                 'mission_pool': [
-    #                     SC2Mission.LIBERATION_DAY.mission_name, # Starter mission
-    #                     SC2Mission.GHOST_OF_A_CHANCE.mission_name,
-    #                     SC2Mission.FLASHPOINT.mission_name, # A NCO mission. Grants Nova story tech otherwise
-    #                 ]
-    #             }
-    #         }
-    #     }
-
-    #     self.generate_world(world_options)
-    #     itempool = [item.name for item in self.multiworld.itempool]
-
-    #     self.assertGreater(len({item_names.NOVA_C20A_CANISTER_RIFLE, item_names.NOVA_DOMINATION}.intersection(itempool)), 0)
-
-    # def test_ghost_of_a_chance_generates_with_nco(self) -> None:
-    #     world_options = {
-    #         **self.TERRAN_CAMPAIGNS,
-    #         'mission_order': MissionOrder.option_custom,
-    #         'nova_presence': {NovaPresenceOptions.GHOST_OF_A_CHANCE_AUTO, NovaPresenceOptions.NCO_TERRAN},
-    #         'custom_mission_order': {
-    #             'test': {
-    #                 'type': 'column',
-    #                 'size': 3,
-    #                 'mission_pool': [
-    #                     SC2Mission.LIBERATION_DAY.mission_name, # Starter mission
-    #                     SC2Mission.GHOST_OF_A_CHANCE.mission_name,
-    #                     SC2Mission.FLASHPOINT.mission_name, # A NCO mission
-    #                 ]
-    #             }
-    #         }
-    #     }
-
-    #     self.generate_world(world_options)
-    #     itempool = [item.name for item in self.multiworld.itempool]
-
-    #     self.assertGreater(len({item_names.NOVA_C20A_CANISTER_RIFLE, item_names.NOVA_DOMINATION}.intersection(itempool)), 0)
+    def test_story_hero_auto_nova(self) -> None:
+        self.generate_world({
+            **self.TERRAN_CAMPAIGNS,
+            "mission_order": MissionOrder.option_custom,
+            "story_hero_replacements": "auto",
+            "grant_story_tech": options.GrantStoryTech.option_no_grant,
+            "custom_mission_order": {"test": {
+                "type": "column", "size": 3,
+                "mission_pool": [SC2Mission.LIBERATION_DAY.mission_name,
+                                 SC2Mission.GHOST_OF_A_CHANCE.mission_name,
+                                 SC2Mission.FLASHPOINT.mission_name],
+            }},
+        })
+        self.assertEqual(self.world.fill_slot_data()["story_hero_replacements"], 2)
+        assert self.world.logic
+        self.assertNotIn(SC2Mission.GHOST_OF_A_CHANCE, self.world.logic.grant_hero_items)
+        self.assertTrue(self.world.logic.ghost_of_a_chance_requirement(self.multiworld.get_all_state()))
 
     def test_exclude_overpowered_items(self) -> None:
         world_options = {
