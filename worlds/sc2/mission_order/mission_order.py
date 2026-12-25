@@ -65,7 +65,3 @@ class SC2MissionOrder:
     def get_items_to_lock(self) -> dict[str, int]:
         """Returns a dict of item names and amounts that are required by Item entry rules."""
         return self.mission_order_node.items_to_lock
-
-    def get_slot_data(self) -> list[dict[str, Any]]:
-        """Parses the mission order into a format usable for slot data."""
-        return self.mission_order_node.get_slot_data()

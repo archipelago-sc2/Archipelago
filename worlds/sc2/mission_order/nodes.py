@@ -3,7 +3,7 @@ Contains the data structures that make up a mission order.
 Data in these structures is validated in .options.py and manipulated by .generation.py.
 """
 
-from typing import Callable, Any, TYPE_CHECKING, overload, Literal, cast, Protocol, Sequence
+from typing import Callable, Any, TYPE_CHECKING, cast, Protocol, Sequence
 from dataclasses import asdict
 
 from Options import OptionError
@@ -11,9 +11,8 @@ from BaseClasses import Region, CollectionState
 from ..mission_tables import SC2Mission
 from ..item import item_names
 from .layout_types import LayoutType
-from .entry_rules import SubRuleEntryRule, ItemEntryRule, EntryRule
+from .entry_rules import EntryRule
 from .mission_pools import Difficulty
-from .slot_data import CampaignSlotData, LayoutSlotData, MissionSlotData
 
 if TYPE_CHECKING:
     from .. import SC2World
@@ -56,7 +55,6 @@ class MissionOrderNode(Protocol):
     def get_address_to_node(self, id_to_node: dict[tuple[int, ...], 'MissionOrderNode']) -> str: ...
 
 
-
 class SC2MOGenMissionOrder:
     """
     The top-level data structure for mission orders.
@@ -67,7 +65,7 @@ class SC2MOGenMissionOrder:
     fixed_missions: list['SC2MOGenMission']
     """All mission slots that have a plando'd mission."""
     items_to_lock: dict[str, int]
-    keys_to_resolve: dict[MissionOrderNode, list[ItemEntryRule]]
+    keys_to_resolve: dict[MissionOrderNode, list[EntryRule]]
     goal_missions: list['SC2MOGenMission']
     max_depth: int
 
@@ -147,10 +145,6 @@ class SC2MOGenMissionOrder:
         # Store self id separately to avoid the circular reference
         return self._id_to_child_nodes | {self.id: self}
 
-    def get_slot_data(self) -> list[dict[str, Any]]:
-        # [(campaign data, [(layout data, [[(mission data)]] )] )]
-        return [campaign.get_slot_data() for campaign in self.campaigns]
-
     def search(
         self,
         term: str,
@@ -205,7 +199,7 @@ class SC2MOGenCampaign:
     # layouts of this campaign in correct order
     layouts: list['SC2MOGenLayout']
     exits: list['SC2MOGenMission'] # missions required to beat this campaign (missions marked "exit" in layouts marked "exit")
-    entry_rule: SubRuleEntryRule
+    entry_rule: EntryRule
     display_name: str
 
     min_depth: int
@@ -303,19 +297,6 @@ class SC2MOGenCampaign:
     def get_address_to_node(self, id_to_node: dict[tuple[int, ...], MissionOrderNode]) -> str:
         return f"{self.option_name}"
 
-    def get_slot_data(self) -> dict[str, Any]:
-        if self.important_beat_event:
-            exits = [slot.mission.id for slot in self.exits]
-        else:
-            exits = []
-
-        return asdict(CampaignSlotData(
-            self.get_visual_name(),
-            self.entry_rule.to_slot_data(),
-            exits,
-            [layout.get_slot_data() for layout in self.layouts]
-        ))
-
 
 class SC2MOGenLayout:
     option_name: str  # name of this layout
@@ -342,7 +323,7 @@ class SC2MOGenLayout:
     layout_type: LayoutType
     entrances: list['SC2MOGenMission']
     exits: list['SC2MOGenMission']
-    entry_rule: SubRuleEntryRule
+    entry_rule: EntryRule
     display_name: str
 
     min_depth: int
@@ -546,28 +527,6 @@ class SC2MOGenLayout:
             return f"{self.option_name}"
         return campaign.get_address_to_node(id_to_node) + f"/{self.option_name}"
 
-    def get_slot_data(self) -> dict[str, Any]:
-        mission_slots: list[list[MissionSlotData]] = [
-            [
-                self.missions[idx].get_slot_data()
-                if (idx >= 0 and not self.missions[idx].option_empty)
-                else MissionSlotData.empty_slot_data()
-                for idx in column
-            ]
-            for column in self.layout_type.get_visual_layout()
-        ]
-        if self.important_beat_event:
-            exits = [slot.mission.id for slot in self.exits]
-        else:
-            exits = []
-
-        return asdict(LayoutSlotData(
-            self.get_visual_name(),
-            self.entry_rule.to_slot_data(),
-            exits,
-            mission_slots
-        ))
-
 
 class SC2MOGenMission:
     option_goal: bool  # whether this mission is required to beat the game
@@ -581,7 +540,7 @@ class SC2MOGenMission:
     option_victory_cache: int  # Number of victory cache locations tied to the mission name
     option_heroes: list[str] | None  # Exact heroes assigned to this slot, or None to use normal hero presence
 
-    entry_rule: SubRuleEntryRule
+    entry_rule: EntryRule
     min_depth: int # Smallest amount of missions to beat before this slot is accessible
 
     mission: SC2Mission
@@ -666,15 +625,6 @@ class SC2MOGenMission:
         layout = cast(SC2MOGenLayout, id_to_node[parent_id(self.id)])
         index = layout.missions.index(self)
         return layout.get_address_to_node(id_to_node) + f"/{index}"
-
-    def get_slot_data(self) -> dict[str, Any]:
-        return asdict(MissionSlotData(
-            self.mission.id,
-            [mission.mission.id for mission in self.prev],
-            self.entry_rule.to_slot_data(),
-            self.option_victory_cache,
-            self.min_depth,
-        ))
 
     def __str__(self) -> str:
         terms = [f"id={self.id}", f"mission={self.mission}"]

@@ -416,17 +416,6 @@ class MissionConnection:
         }
 
 
-class MissionInfo(NamedTuple):
-    mission: SC2Mission
-    required_world: list[Union[MissionConnection, dict[Literal["campaign", "connect_to"], int]]]
-    category: str
-    number: int = 0  # number of worlds need beaten
-    completion_critical: bool = False  # missions needed to beat game
-    or_requirements: bool = False  # true if the requirements should be or-ed instead of and-ed
-    ui_vertical_padding: int = 0   # How many blank padding tiles go above this mission in the launcher
-
-
-
 lookup_id_to_mission: dict[int, SC2Mission] = {
     mission.id: mission for mission in SC2Mission
 }

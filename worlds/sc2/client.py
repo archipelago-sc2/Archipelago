@@ -43,8 +43,7 @@ from .options import (
     MutationRateSource, MutationRateLimit, MutationRateMaxLevels, MutationRateEndpoint,
     DetectorItems,
 )
-from .mission_order.slot_data import CampaignSlotData, LayoutSlotData, MissionSlotData, MissionOrderObjectSlotData
-from .mission_order.entry_rules import SubRuleRuleData, CountMissionsRuleData, MissionEntryRules
+from .mission_order import client_data
 from .tables import HeroFlag
 from .apclient.transfer_data import worker_units
 from .apclient import banks, user_paths, game_client, client_settings, setting_types
@@ -57,7 +56,7 @@ from .locations import (
     location_id_to_type,
 )
 from .mission_tables import (
-    lookup_id_to_mission, SC2Campaign, MissionInfo,
+    lookup_id_to_mission, SC2Campaign,
     lookup_id_to_campaign, SC2Mission, campaign_mission_table,
     lookup_id_to_race, SC2Race, MissionFlag,
 )
@@ -68,7 +67,7 @@ from NetUtils import (
 from MultiServer import mark_raw
 
 if TYPE_CHECKING:
-    from .slot_data_config import Sc2SlotDataDict, Sc2SlotDataDictV3
+    from .slot_data_config import Sc2SlotDataDict, Sc2SlotDataDictV3, Sc2SlotDataDictV4
 
 
 sc2_logger = logging.getLogger("Starcraft2")
@@ -128,7 +127,7 @@ class ConfigurableOptionInfo(NamedTuple):
 class ConfigurableSettingInfo:
     group_name: str
     setting_name: str
-    option_class: Type[bool] | Type[str] | Type[int] | tuple[str]
+    option_class: Type[bool] | Type[str] | Type[int] | tuple[str, ...]
     help_text: str
 
 
@@ -577,7 +576,7 @@ class StarcraftClientProcessor(ClientCommandProcessor):
                 client_settings.write_settings(self.ctx.settings, sc2_logger)
         elif option.option_type == ConfigurableOptionType.ENUM:
             try:
-                new_value = option.option_class.from_text(option_value).value
+                new_value = option.option_class.from_text(option_value).value  # type: ignore[attr-defined]
                 self.ctx.__dict__[option.variable_name] = new_value
             except (KeyError, coreoptions.OptionError) as ex:
                 self.output(f"Unknown option value '{option_value}'")
@@ -904,10 +903,7 @@ class SC2Context(CommonContext):
         self.pending_color_update = False
         self.kerrigan_primal_status = 0
         self.enable_morphling = EnableMorphling.default
-        self.custom_mission_order: list[CampaignSlotData] = []
-        self.mission_id_to_entry_rules: dict[int, MissionEntryRules]
-        self.mission_id_to_depth: dict[int, int]
-        self.max_depth: int = 0
+        self.custom_mission_order = client_data.MissionOrderClientData()
         self.final_mission_ids: list[int] = [29]
         self.final_locations: list[int] = []
         self.announcements: queue.Queue = queue.Queue()
@@ -969,6 +965,7 @@ class SC2Context(CommonContext):
         self.void_duplicate_level: int = -1
         self.nydus_network_level: int = -1
         self.detector_items = DetectorItems.option_disabled
+        self.mission_sets_to_names: dict[frozenset, str] = {}
 
     async def server_auth(self, password_requested: bool = False) -> None:
         self.game = STARCRAFT2
@@ -1076,6 +1073,7 @@ class SC2Context(CommonContext):
             ]))
 
             slot_data: 'Sc2SlotDataDict' = args["slot_data"]
+            v4_data = cast('Sc2SlotDataDictV4', slot_data)
             v3_data = cast('Sc2SlotDataDictV3', slot_data)
 
             self.difficulty = slot_data["game_difficulty"]
@@ -1087,62 +1085,13 @@ class SC2Context(CommonContext):
             if self.slot_data_version < 4:
                 # Maintaining backwards compatibility with older slot data
                 slot_req_table = v3_data["mission_req"]
-
-                first_item = list(slot_req_table.keys())[0]
-                if first_item in [str(campaign.id) for campaign in SC2Campaign]:
-                    # Multi-campaign
-                    mission_req_table = {}
-                    for campaign_id in slot_req_table:
-                        campaign = lookup_id_to_campaign[int(campaign_id)]
-                        mission_req_table[campaign] = {
-                            mission: self.parse_mission_info(mission_info)
-                            for mission, mission_info in slot_req_table[campaign_id].items()
-                        }
-                else:
-                    # Old format
-                    mission_req_table = {
-                        SC2Campaign.GLOBAL: {
-                            mission: self.parse_mission_info(mission_info)
-                            for mission, mission_info in slot_req_table.items()
-                        }
-                    }
-
-                self.custom_mission_order = self.parse_mission_req_table(mission_req_table)
-
-            if self.slot_data_version >= 4:
-                self.custom_mission_order = [
-                    CampaignSlotData(
-                        **{field: value for field, value in campaign_data.items() if field not in ["layouts", "entry_rule"]},
-                        entry_rule=SubRuleRuleData.parse_from_dict(campaign_data["entry_rule"]),
-                        layouts = [
-                            LayoutSlotData(
-                                **{field: value for field, value in layout_data.items() if field not in ["missions", "entry_rule"]},
-                                entry_rule=SubRuleRuleData.parse_from_dict(layout_data["entry_rule"]),
-                                missions = [
-                                    [
-                                        MissionSlotData(
-                                            **{field: value for field, value in mission_data.items() if field != "entry_rule"},
-                                            entry_rule=SubRuleRuleData.parse_from_dict(mission_data.get("entry_rule", {}))
-                                        ) for mission_data in column
-                                    ] for column in layout_data["missions"]
-                                ]
-                            ) for layout_data in campaign_data["layouts"]
-                        ]
-                    ) for campaign_data in slot_data["custom_mission_order"]
-                ]
-            self.mission_id_to_entry_rules = {
-                mission.mission_id: MissionEntryRules(mission.entry_rule, layout.entry_rule, campaign.entry_rule)
-                for campaign in self.custom_mission_order for layout in campaign.layouts
-                for column in layout.missions for mission in column
-            }
-
-            self.mission_id_to_depth = {
-                mission.mission_id: mission.min_depth
-                for campaign in self.custom_mission_order for layout in campaign.layouts
-                for column in layout.missions for mission in column
-            }
-            if self.mission_id_to_depth :
-                self.max_depth = max(self.mission_id_to_depth.values())
+                self.custom_mission_order = client_data.parse_v3_mission_req_table(slot_req_table)
+            elif "custom_mission_order" in v4_data:
+                self.custom_mission_order = client_data.parse_v4_slot_data(v4_data["custom_mission_order"])
+            else:
+                assert slot_data["cmo"]["version"] == 2, "Unknown CMO slot data version"
+                self.custom_mission_order = client_data.parse_slot_data(slot_data["cmo"])
+            client_data.initialize_mission_order_mappings(self.custom_mission_order)
             self.mission_order = slot_data.get("mission_order", MissionOrder.option_vanilla)
             if self.slot_data_version < 4:
                 self.final_mission_ids = [v3_data.get("final_mission", SC2Mission.ALL_IN.id)]
@@ -1287,6 +1236,7 @@ class SC2Context(CommonContext):
                 LocationFlag.PREVENTATIVE: slot_data.get("preventative_locations", PreventativeLocations.default),
             }
             self.plando_locations = slot_data.get("plando_locations", [])
+            self.mission_sets_to_names = generate_mission_sets_to_names(self.custom_mission_order)
 
             self.build_location_to_mission_mapping()
 
@@ -1297,78 +1247,6 @@ class SC2Context(CommonContext):
             # Currently can only be Void Trade reply
             self.trade_latest_reply = args
             self.trade_reply_event.set()
-
-    @staticmethod
-    def parse_mission_info(mission_info: dict[str, Any]) -> MissionInfo:
-        if mission_info.get("id") is not None:
-            mission_info["mission"] = lookup_id_to_mission[mission_info["id"]]
-        elif isinstance(mission_info["mission"], int):
-            mission_info["mission"] = lookup_id_to_mission[mission_info["mission"]]
-
-        return MissionInfo(
-            **{field: value for field, value in mission_info.items() if field in MissionInfo._fields}
-        )
-
-    @staticmethod
-    def parse_mission_req_table(mission_req_table: dict[SC2Campaign, dict[Any, MissionInfo]]) -> list[CampaignSlotData]:
-        campaigns: list[tuple[int, CampaignSlotData]] = []
-        rolling_rule_id = 0
-        for (campaign, campaign_data) in mission_req_table.items():
-            if campaign.campaign_name == "Global":
-                campaign_name = ""
-            else:
-                campaign_name = campaign.campaign_name
-            categories: dict[str, list[MissionSlotData]] = {}
-            for mission in campaign_data.values():
-                if mission.category not in categories:
-                    categories[mission.category] = []
-                mission_id = mission.mission.id
-                sub_rules: list[CountMissionsRuleData] = []
-                missions: list[int]
-                if mission.number:
-                    amount = mission.number
-                    missions = [
-                        mission.mission.id
-                        for mission in mission_req_table[campaign].values()
-                    ]
-                    sub_rules.append(CountMissionsRuleData(missions, amount, [campaign_name]))
-                prev_missions: list[int] = []
-                if len(mission.required_world) > 0:
-                    missions = []
-                    for connection in mission.required_world:
-                        if isinstance(connection, dict):
-                            required_campaign = {}
-                            for camp, camp_data in mission_req_table.items():
-                                if camp.id == connection["campaign"]:
-                                    required_campaign = camp_data
-                                    break
-                            required_mission_id = connection["connect_to"]
-                        else:
-                            required_campaign = mission_req_table[connection.campaign]
-                            required_mission_id = connection.connect_to
-                        required_mission = list(required_campaign.values())[required_mission_id - 1]
-                        missions.append(required_mission.mission.id)
-                        if required_mission.category == mission.category:
-                            prev_missions.append(required_mission.mission.id)
-                    if mission.or_requirements:
-                        amount = 1
-                    else:
-                        amount = len(missions)
-                    sub_rules.append(CountMissionsRuleData(missions, amount, missions))
-                entry_rule = SubRuleRuleData(rolling_rule_id, sub_rules, len(sub_rules))
-                rolling_rule_id += 1
-                categories[mission.category].append(MissionSlotData.legacy(mission_id, prev_missions, entry_rule))
-
-            layouts: list[LayoutSlotData] = []
-            for (layout, mission_slots) in categories.items():
-                if layout.startswith("_"):
-                    layout_name = ""
-                else:
-                    layout_name = layout
-                layouts.append(LayoutSlotData.legacy(layout_name, [mission_slots]))
-            campaigns.append((campaign.id, CampaignSlotData.legacy(campaign_name, layouts)))
-        return [data for (_, data) in sorted(campaigns)]
-
 
     def on_print_json(self, args: dict) -> None:
         # goes to this world
@@ -1435,8 +1313,7 @@ class SC2Context(CommonContext):
     def build_location_to_mission_mapping(self) -> None:
         mission_id_to_location_ids: dict[int, set[int]] = {
             mission.mission_id: set()
-            for campaign in self.custom_mission_order for layout in campaign.layouts
-            for column in layout.missions for mission in column
+            for mission in self.custom_mission_order.missions
         }
 
         for loc in self.server_locations:
@@ -1471,7 +1348,7 @@ class SC2Context(CommonContext):
     def is_mission_completed(self, mission_id: int) -> bool:
         return get_location_id(mission_id, 0) in self.checked_locations
 
-    def get_unfinished_missions(self) -> tuple[list [int], set[int], set[int]]:
+    def get_unfinished_missions(self) -> tuple[set[int], set[int], set[int]]:
         mission_info = calc_unfinished_nodes(self)
         unfinished_missions = mission_info.unfinished_missions
         uncompleted_missions = {mission for mission in unfinished_missions if not self.is_mission_completed(mission)}
@@ -1737,41 +1614,40 @@ class MissionAvailabilityInfo:
     available_missions: set[int]
     available_layouts: dict[int, list[int]]
     available_campaigns: list[int]
-    unfinished_missions: set[int]
+    beaten_missions: set[int]
+    received_items: collections.Counter[int]
+    unfinished_missions: set[int] = field(default_factory=set)
 
 
 def calc_unfinished_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
-    unfinished_missions: set[int] = set()
+    info = calc_available_nodes(ctx)
 
-    available_missions, available_layouts, available_campaigns = calc_available_nodes(ctx)
-
-    for mission_id in available_missions:
+    for mission_id in info.available_missions:
         objectives = set(ctx.locations_for_mission_id(mission_id))
         if objectives:
             objectives_completed = ctx.checked_locations & objectives
             if len(objectives_completed) < len(objectives):
-                unfinished_missions.add(mission_id)
-    return MissionAvailabilityInfo(
-        set(available_missions),
-        available_layouts,
-        available_campaigns,
-        unfinished_missions,
-    )
+                info.unfinished_missions.add(mission_id)
+    return info
 
 
 def is_mission_available(ctx: SC2Context, mission_id_to_check: int) -> bool:
-    available_missions, _, _ = calc_available_nodes(ctx)
+    info = calc_available_nodes(ctx)
+    return mission_id_to_check in info.available_missions
 
-    return mission_id_to_check in available_missions
 
-
-def calc_available_nodes(ctx: SC2Context) -> tuple[list[int], dict[int, list[int]], list[int]]:
-    beaten_missions: set[int] = {mission_id for mission_id in ctx.mission_id_to_entry_rules if ctx.is_mission_completed(mission_id)}
+def calc_available_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
+    """@returns MissionAvailabilityInfo without `unfinished_missions` populated"""
+    beaten_missions: set[int] = {
+        mission_id
+        for mission_id in ctx.custom_mission_order.mission_id_to_entry_rules
+        if ctx.is_mission_completed(mission_id)
+    }
     received_items = compute_received_items(ctx)
 
-    mission_order_objects: list[MissionOrderObjectSlotData] = []
-    parent_objects: list[list[MissionOrderObjectSlotData]] = []
-    for campaign in ctx.custom_mission_order:
+    mission_order_objects: list[client_data.HasEntryRule] = []
+    parent_objects: list[list[client_data.HasEntryRule]] = []
+    for campaign in ctx.custom_mission_order.campaigns.values():
         mission_order_objects.append(campaign)
         parent_objects.append([])
         for layout in campaign.layouts:
@@ -1784,17 +1660,23 @@ def calc_available_nodes(ctx: SC2Context) -> tuple[list[int], dict[int, list[int
                     mission_order_objects.append(mission)
                     parent_objects.append([campaign, layout])
 
-    candidate_accessible_objects: list[MissionOrderObjectSlotData] = [
+    candidate_accessible_objects: list[client_data.HasEntryRule] = [
         mission_order_object for mission_order_object in mission_order_objects
         if mission_order_object.entry_rule.is_accessible(beaten_missions, received_items)
     ]
 
-    accessible_objects: list[MissionOrderObjectSlotData] = []
+    accessible_objects: list[client_data.HasEntryRule] = []
 
     while len(candidate_accessible_objects) > 0:
-        accessible_missions: list[MissionSlotData] = [mission_order_object for mission_order_object in accessible_objects if isinstance(mission_order_object, MissionSlotData)]
-        beaten_accessible_missions: set[int] = {mission.mission_id for mission in accessible_missions if mission.mission_id in beaten_missions}
-        accessible_objects_to_add: list[MissionOrderObjectSlotData] = []
+        accessible_missions: list[client_data.MissionClientData] = [
+            mission_order_object
+            for mission_order_object in accessible_objects
+            if isinstance(mission_order_object, client_data.MissionClientData)
+        ]
+        beaten_accessible_missions: set[int] = {
+            mission.mission_id for mission in accessible_missions if mission.mission_id in beaten_missions
+        }
+        accessible_objects_to_add: list[client_data.HasEntryRule] = []
         for mission_order_object in candidate_accessible_objects:
             if (
                 mission_order_object.entry_rule.is_accessible(beaten_accessible_missions, received_items)
@@ -1816,41 +1698,45 @@ def calc_available_nodes(ctx: SC2Context) -> tuple[list[int], dict[int, list[int
     accessible_missions = [
         mission_order_object
         for mission_order_object in accessible_objects
-        if isinstance(mission_order_object, MissionSlotData)
+        if isinstance(mission_order_object, client_data.MissionClientData)
     ]
     beaten_accessible_missions = {
         mission.mission_id for mission in accessible_missions if mission.mission_id in beaten_missions
     }
-    for mission_order_object in mission_order_objects:
-        # re-generate tooltip accessibility
-        for sub_rule in mission_order_object.entry_rule.sub_rules:
-            sub_rule.was_accessible = False
-        mission_order_object.entry_rule.is_accessible(beaten_accessible_missions, received_items)
+    # Reset the calculation for which rules are considered accessible for tooltip purposes
+    for entry_rule in ctx.custom_mission_order.entry_rules.values():
+        entry_rule.reset_accessibility_cache()
 
-    available_missions: list[int] = [
+    available_missions = {
         mission_order_object.mission_id for mission_order_object in accessible_objects
-        if isinstance(mission_order_object, MissionSlotData)
-    ]
-    available_campaign_objects: list[CampaignSlotData] = [
+        if isinstance(mission_order_object, client_data.MissionClientData)
+    }
+    available_campaign_objects: list[client_data.CampaignClientData] = [
         mission_order_object for mission_order_object in accessible_objects
-        if isinstance(mission_order_object, CampaignSlotData)
+        if isinstance(mission_order_object, client_data.CampaignClientData)
     ]
     available_campaigns: list[int] = [
-        campaign_idx for campaign_idx, campaign in enumerate(ctx.custom_mission_order)
+        campaign_idx for campaign_idx, campaign in ctx.custom_mission_order.campaigns.items()
         if campaign in available_campaign_objects
     ]
-    available_layout_objects: list[LayoutSlotData] = [
+    available_layout_objects: list[client_data.LayoutClientData] = [
         mission_order_object for mission_order_object in accessible_objects
-        if isinstance(mission_order_object, LayoutSlotData)
+        if isinstance(mission_order_object, client_data.LayoutClientData)
     ]
     available_layouts: dict[int, list[int]] = {
         campaign_idx: [
             layout_idx for layout_idx, layout in enumerate(campaign.layouts) if layout in available_layout_objects
         ]
-        for campaign_idx, campaign in enumerate(ctx.custom_mission_order)
+        for campaign_idx, campaign in ctx.custom_mission_order.campaigns.items()
     }
 
-    return available_missions, available_layouts, available_campaigns
+    return MissionAvailabilityInfo(
+        available_missions,
+        available_layouts,
+        available_campaigns,
+        beaten_missions,
+        received_items,
+    )
 
 
 def compute_received_items(ctx: SC2Context) -> collections.Counter[int]:
@@ -1858,6 +1744,40 @@ def compute_received_items(ctx: SC2Context) -> collections.Counter[int]:
     for network_item in ctx.items_received:
         received_items[network_item.item] += 1
     return received_items
+
+
+def generate_mission_sets_to_names(
+    custom_mission_order: client_data.MissionOrderClientData
+) -> dict[frozenset, str]:
+    """Generate shortened names for groups of missions based on campaigns, layouts, and columns"""
+    mission_sets_to_names: dict[frozenset, str] = {}
+    for campaign_idx, campaign in custom_mission_order.campaigns.items():
+        campaign_missions: set[int] = set()
+        if campaign.name:
+            campaign_name = campaign.name
+        elif len(custom_mission_order.campaigns) == 1:
+            campaign_name = "This campaign"
+        else:
+            campaign_name = f"Campaign {campaign_idx+1}"
+        for layout_index, layout in enumerate(campaign.layouts):
+            if layout.name:
+                layout_name = layout.name
+            elif len(campaign.layouts) == 1:
+                layout_name = campaign_name
+            else:
+                layout_name = f"{campaign_name}/Layout {layout_index+1}"
+            layout_missions: set[int] = set()
+            for column_index, column in enumerate(layout.missions):
+                column_name = f"{layout_name} Column {column_index+1}"
+                column_missions = frozenset(mission.mission_id for mission in column if mission.mission_id >= 0)
+                mission_sets_to_names[column_missions] = column_name
+                layout_missions.update(column_missions)
+            mission_sets_to_names[frozenset(layout_missions)] = layout_name
+            campaign_missions.update(layout_missions)
+        mission_sets_to_names[frozenset(campaign_missions)] = campaign_name
+    for mission_set, name in mission_sets_to_names.items():
+        sc2_logger.info(f"{name}: {sorted(mission_set)}")
+    return mission_sets_to_names
 
 
 def check_mod_install(ctx: SC2Context) -> None:
