@@ -986,8 +986,8 @@ item_table = {
     item_names.SUPPLICANT_ZENITH_PITCH:                ItemData(3395, P, user_class=PROTOSS_TECHNOLOGY, apclass=PROG_NO_BALANCE, parent=item_names.SUPPLICANT),
     item_names.PULSAR_CHRONOCLYSM:                     ItemData(3396, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.PULSAR),
     item_names.PULSAR_ENTROPIC_REVERSAL:               ItemData(3397, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.PULSAR),
-    item_names.MOTHERSHIP_TIME_FIELD_MODULES:          ItemData(3398, P, user_class=PROTOSS_TECHNOLOGY, parent=parent_names.MOTHERSHIP),
-    item_names.MOTHERSHIP_WORMHOLE_MODULES:            ItemData(3399, P, user_class=PROTOSS_TECHNOLOGY, parent=parent_names.MOTHERSHIP),
+    item_names.MOTHERSHIP_TALDARIM_DOMINANCE_FIELD:    ItemData(3398, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.MOTHERSHIP_TALDARIM),
+    item_names.MOTHERSHIP_TALDARIM_WORMHOLE_TRANSIT:   ItemData(3399, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.MOTHERSHIP_TALDARIM),
     item_names.MOTHERSHIP_HANGAR_INSTALLATIONS:        ItemData(3400, P, user_class=PROTOSS_TECHNOLOGY, parent=parent_names.MOTHERSHIP),
     item_names.MOTHERSHIP_AIUR_ASTRAL_RESTORATION:     ItemData(3401, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.MOTHERSHIP_AIUR),
     item_names.MOTHERSHIP_PURIFIER_PLANET_CRACKER:     ItemData(3402, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.MOTHERSHIP_PURIFIER),
@@ -1064,6 +1064,8 @@ item_table = {
     item_names.LAUNCH_BAY_GRAVITON_CATAPULT:           ItemData(3473, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.LAUNCH_BAY),
     item_names.LAUNCH_BAY_FOCUSED_LENS:                ItemData(3474, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.LAUNCH_BAY),
     item_names.COLOSSUS_EXTENDED_THERMAL_LANCE:        ItemData(3475, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.COLOSSUS),
+    item_names.MOTHERSHIP_AIUR_BLACK_HOLE:             ItemData(3476, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.MOTHERSHIP_AIUR),
+    item_names.MOTHERSHIP_PURIFIER_BLACK_HOLE:         ItemData(3477, P, user_class=PROTOSS_TECHNOLOGY, parent=item_names.MOTHERSHIP_PURIFIER),
 
     # Protoss war council
     item_names.ZEALOT_WHIRLWIND:                     ItemData(3500, P, user_class=PROTOSS_TECHNOLOGY, apclass=PROG, parent=item_names.ZEALOT),
