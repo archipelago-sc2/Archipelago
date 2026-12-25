@@ -212,6 +212,7 @@ class MissionClient:
             self.get_slot_name(),
             self.ctx.world_id,
             self.save_warning_code,
+            next_maps={0: mission},
         )
 
     def reset_mission_state(self) -> None:
