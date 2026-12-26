@@ -380,13 +380,26 @@ def pack_hero_presence(presence: dict[SC2Mission, HeroFlag]) -> dict[str, int]:
 
 
 def calculate_mutator_order(world: SC2World) -> None:
+    def excluded_count(item_name: str) -> int:
+        max_count = item_tables.item_table[item_name].quantity
+        excluded = world.options.excluded_items.value.get(item_name, 0)
+        unexcluded = world.options.unexcluded_items.value.get(item_name, 0)
+        # Negative amounts mean all copies
+        if excluded < 0:
+            excluded = max_count
+        if unexcluded < 0:
+            unexcluded = max_count
+        return max(excluded - unexcluded, 0)
+
+    allowed_enemy_buffs = [name for name in item_names.ENEMY_BUFF_MUTATOR_ITEMS if not excluded_count(name)]
+
     def shuffled_order(levels: Mapping[str, int]) -> list[str]:
         order: list[str] = []
         for name, level in levels.items():
             if name == ENEMY_BUFF_MUTATORS:
-                order += world.random.sample(item_names.ENEMY_BUFF_MUTATOR_ITEMS, level)
+                order += world.random.sample(allowed_enemy_buffs, min(level, len(allowed_enemy_buffs)))
             else:
-                order += [name] * level
+                order += [name] * max(level - excluded_count(name), 0)
         world.random.shuffle(order)
         return order
 
