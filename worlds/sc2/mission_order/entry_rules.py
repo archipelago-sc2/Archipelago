@@ -212,8 +212,8 @@ class EntryRule:
                     for item_name, item_count in subrule.items.items():
                         result.items[item_name] = max(result.items.get(item_name, 0), item_count)
                     del subrules[subrule_index]
-                    result.amount = len(result.missions) + len(result.subrules) + len(result.items)
             result.subrules = list(subrules.values())
+            result.amount = len(result.missions) + len(result.subrules) + len(result.items)
         # or(or()) = or()
         if result.is_any_rule():
             assert result.amount == 1
