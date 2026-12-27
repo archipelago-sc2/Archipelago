@@ -143,7 +143,7 @@ def get_mission_order_slot_data(custom_mission_order: 'SC2MissionOrder') -> clie
         if campaign.important_beat_event:
             campaign_slot_data["exits"] = [slot.mission.id for slot in campaign.exits]
         campaigns[str(campaign_id)] = campaign_slot_data
-        for layout_id, layout in enumerate(campaign.layouts):
+        for layout in campaign.layouts:
             missions: list[list[client_data.MissionSlotDataDict]] = []
             layout_slot_data: client_data.LayoutSlotDataDict = {
                 "name": layout.get_visual_name(),
@@ -153,7 +153,7 @@ def get_mission_order_slot_data(custom_mission_order: 'SC2MissionOrder') -> clie
             }
             if layout.important_beat_event:
                 layout_slot_data["exits"] = [slot.mission.id for slot in layout.exits]
-            layouts[str(layout_id)] = layout_slot_data
+            layouts[len(layouts)] = layout_slot_data
             for column in layout.layout_type.get_visual_layout():
                 missions.append([])
                 for mission_id in column:
