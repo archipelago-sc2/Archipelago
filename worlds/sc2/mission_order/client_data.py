@@ -235,7 +235,7 @@ def parse_v4_entry_rule(slot_data: V4RuleSlotData, entry_rules: dict[int, RuleCl
     for subrule_data in slot_data.get("sub_rules", ()):
         result.subrules.append(parse_v4_entry_rule(subrule_data, entry_rules))
     result.missions.extend(slot_data.get("mission_ids", ()))
-    result.items.update(slot_data.get("item_ids", {}))
+    result.items = {int(item_id): item_count for item_id, item_count in slot_data.get("item_ids", {}).items()}
     result.amount = slot_data.get("amount", -1)
     if result.amount == -1:
         result.amount = len(result.subrules) + len(result.missions) + len(result.items)
