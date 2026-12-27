@@ -793,7 +793,8 @@ def flag_hero_tech(
     """
     Set the logic grant_hero_items field such that:
     * All solo hero missions get tech granted if grant story tech is set to grant tech
-    * The first 3 missions have hero tech granted
+    * The first 3 missions don't require hero items if they have the HeroStartTech flag.
+      Missions are counted by depth, then difficulty, whether or not they have the flag.
     """
     assert world.logic is not None
 
@@ -838,15 +839,14 @@ def flag_hero_tech(
     nova_build_missions: set[SC2Mission] = set()
     nova_nobuild_missions: set[SC2Mission] = set()
     order = 0
-    MAX_GRANT_BREADTH = 2
+    MAX_GRANT_BREADTH = 3
     for depth, missions in depth_to_missions.items():
         for mission_slot in missions:
             mission_data = mission_slot.mission
             heroes = world.hero_presence.get(mission_data, HeroFlag.NONE)
             # Grant hero items if the HeroStartTech flag is set and the mission is in the first 3
             if (
-                depth == 0
-                and order < MAX_GRANT_BREADTH
+                order < MAX_GRANT_BREADTH
                 and (
                     len(heroes) >= 2
                     or world.options.extra_locations.value != options.LocationInclusion.option_enabled
@@ -854,6 +854,7 @@ def flag_hero_tech(
                 and MissionFlag.HeroStartTech & mission_data.flags
             ):
                 world.logic.grant_hero_items.add(mission_data)
+            order += 1
             # Check for Kerrigan missions
             if ((MissionFlag.Kerrigan|MissionFlag.HeroSystemUnsupported) in mission_data.flags
                 or HeroFlag.KERRIGAN in heroes

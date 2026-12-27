@@ -1173,7 +1173,7 @@ LOCATION_TO_RULE: dict[Sc2Location, ProtoRule] = {
     Sc2Location.HAVENS_FALL_Z_MIDDLE_COLONY_BASE: ProtoRule(flags=FLAG_NO_LOGIC_TRACKS),
     Sc2Location.HAVENS_FALL_Z_SOUTHEAST_COLONY_BASE: ProtoRule(upgrades_min=1, comp_type=COMP_COMPETENT, aa_min=AA_COMPETENT, basic_rule=SC2Logic.zerg_basic_air_comp),
     Sc2Location.HAVENS_FALL_Z_SOUTHWEST_COLONY_BASE: ProtoRule(upgrades_min=1, comp_type=COMP_COMPETENT, aa_min=AA_COMPETENT, basic_rule=SC2Logic.zerg_basic_air_comp),
-    Sc2Location.HAVENS_FALL_Z_SOUTHWEST_GAS_PICKUPS: ProtoRule(upgrades_min=1, aa_min=AA_COMPETENT, rule=SC2Logic.zerg_havens_fall_gas_pickups, hard_rule=SC2Logic.zerg_can_collect_pickup_across_gap),
+    Sc2Location.HAVENS_FALL_Z_SOUTHWEST_GAS_PICKUPS: ProtoRule(upgrades_min=1, aa_min=AA_COMPETENT, basic_rule=SC2Logic.zerg_havens_fall_gas_pickups),
     Sc2Location.HAVENS_FALL_Z_EAST_GAS_PICKUPS: ProtoRule(upgrades_min=1, aa_min=AA_COMPETENT, basic_rule=SC2Logic.zerg_havens_fall_gas_pickups),
     Sc2Location.HAVENS_FALL_Z_SOUTHEAST_GAS_PICKUPS: ProtoRule(upgrades_min=1, aa_min=AA_COMPETENT, basic_rule=SC2Logic.zerg_havens_fall_gas_pickups),
     Sc2Location.HAVENS_FALL_P_VICTORY: ProtoRule(upgrades_min=1, comp_type=COMP_COMPETENT, aa_min=AA_COMPETENT),

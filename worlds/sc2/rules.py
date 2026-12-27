@@ -3507,7 +3507,7 @@ class SC2Logic:
     def protoss_sudden_strike_requirement(self, state: CollectionState) -> bool:
         presence = self.get_hero_flag(SC2Mission.SUDDEN_STRIKE_P)
         return (
-            self.sudden_strike_hero(state, presence, SC2Mission.SUDDEN_STRIKE_Z)
+            self.sudden_strike_hero(state, presence, SC2Mission.SUDDEN_STRIKE_P)
             and self.protoss_handle_defiler(state, presence)
         )
 
