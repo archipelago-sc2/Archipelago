@@ -185,8 +185,8 @@ class EntryRule:
 
     def simplify(self) -> EntryRule:
         result = EntryRule(
-            missions=self.missions,
-            items=self.items,
+            missions=self.missions.copy(),
+            items=self.items.copy(),
             subrules=[subrule.simplify() for subrule in self.subrules],
             amount=self.resolve_amount(),
         )
