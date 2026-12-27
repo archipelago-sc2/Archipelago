@@ -157,10 +157,11 @@ def get_mission_order_slot_data(custom_mission_order: 'SC2MissionOrder') -> clie
             for column in layout.layout_type.get_visual_layout():
                 missions.append([])
                 for mission_id in column:
+                    mission_slot_data: client_data.MissionSlotDataDict = {}
                     if mission_id < 0:
+                        missions[-1].append(mission_slot_data)
                         continue
                     mission = layout.missions[mission_id]
-                    mission_slot_data: client_data.MissionSlotDataDict = {}
                     if mission.option_empty:
                         missions[-1].append(mission_slot_data)
                         continue
