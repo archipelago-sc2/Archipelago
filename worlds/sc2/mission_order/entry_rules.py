@@ -1,7 +1,5 @@
 from __future__ import annotations
-from typing import (
-    Callable, TYPE_CHECKING, TypedDict
-)
+from typing import Callable, TYPE_CHECKING, TypedDict, Any
 from dataclasses import dataclass, field
 from collections import Counter
 
@@ -292,6 +290,20 @@ class EntryRule:
                 if candidate is not None:
                     return candidate
         return None
+
+    def __eq__(self, other: Any) -> bool:
+        return (
+            isinstance(other, EntryRule)
+            and self.missions == other.missions
+            and self.items == other.items
+            and self.subrules == other.subrules
+        )
+
+    def __str__(self) -> str:
+        return f"EntryRule(missions={self.missions}, items={self.items}, subrules={self.subrules})"
+
+    def __repr__(self) -> str:
+        return str(self)
 
 
 class RuleDataDict(TypedDict, total=False):

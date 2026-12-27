@@ -9,7 +9,7 @@ from BaseClasses import ItemClassification
 from .. import options
 from ..mission_tables import SC2Mission, SC2Race
 from ..tables import HeroFlag
-from ..mission_order import entry_rules
+from ..mission_order.entry_rules import EntryRule
 
 
 class TestCustomMissionOrders(Sc2SetupTestBase):
@@ -354,3 +354,27 @@ class TestCustomMissionOrders(Sc2SetupTestBase):
         test_items_in_pool = [item for item in self.multiworld.itempool if item.name == test_item]
         test_items_in_start_inventory = [item for item in self.multiworld.precollected_items[self.player] if item.name == test_item]
         self.assertEqual(len(test_items_in_pool + test_items_in_start_inventory), test_amount)
+
+    def test_entry_rule_simplification_single_subrule(self) -> None:
+        start_value = EntryRule(subrules=[EntryRule(items={item_names.MARINE: 1})])
+        simplified_value = start_value.simplify()
+        self.assertEqual(simplified_value, start_value.subrules[0])
+
+    def test_entry_rule_simplification_any_and_all_collapse(self) -> None:
+        start_value = EntryRule(
+            items={"Raynor Key": 1},
+            subrules=[
+                EntryRule(items={"Tychus Key": 1}),
+                EntryRule(
+                    subrules=[EntryRule(items={"Nova Key": 1}), EntryRule(items={"Swann Key": 1})],
+                    amount=1,
+                ),
+            ]
+        )
+        simplified_value = start_value.simplify()
+        expected_value = EntryRule(
+            items={"Raynor Key": 1, "Tychus Key": 1},
+            subrules=[EntryRule(items={"Nova Key": 1, "Swann Key": 1}, amount=1)]
+        )
+        self.assertEqual(simplified_value, expected_value)
+
