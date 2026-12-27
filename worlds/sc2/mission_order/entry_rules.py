@@ -198,6 +198,7 @@ class EntryRule:
         # and(and()) = and()
         if result.is_all_rule():
             subrules = {index: subrule for index, subrule in enumerate(result.subrules)}
+            subrule_addition_index = len(subrules)
             for subrule_index, subrule in enumerate(result.subrules):
                 if subrule.is_all_rule():
                     existing_missions = set(result.missions)
@@ -205,7 +206,9 @@ class EntryRule:
                         if mission not in existing_missions:
                             result.missions.append(mission)
                     for new_subrule in subrule.subrules:
-                        subrules[len(subrules)] = new_subrule
+                        assert subrule_addition_index not in subrules
+                        subrules[subrule_addition_index] = new_subrule
+                        subrule_addition_index += 1
                     for item_name, item_count in subrule.items.items():
                         result.items[item_name] = max(result.items.get(item_name, 0), item_count)
                     del subrules[subrule_index]
@@ -215,6 +218,7 @@ class EntryRule:
         if result.is_any_rule():
             assert result.amount == 1
             subrules = {index: subrule for index, subrule in enumerate(result.subrules)}
+            subrule_addition_index = len(subrules)
             for subrule_index, subrule in enumerate(result.subrules):
                 if subrule.is_any_rule():
                     existing_missions = set(result.missions)
@@ -222,7 +226,9 @@ class EntryRule:
                         if mission not in existing_missions:
                             result.missions.append(mission)
                     for new_subrule in subrule.subrules:
-                        subrules[len(subrules)] = new_subrule
+                        assert subrule_addition_index not in subrules
+                        subrules[subrule_addition_index] = new_subrule
+                        subrule_addition_index += 1
                     for item_name, item_count in subrule.items.items():
                         result.items[item_name] = min(result.items.get(item_name, 999999), item_count)
                     del subrules[subrule_index]
