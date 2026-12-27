@@ -1753,7 +1753,7 @@ def generate_mission_sets_to_names(
         if campaign.name:
             campaign_name = campaign.name
         elif len(custom_mission_order.campaigns) == 1:
-            campaign_name = "This campaign"
+            campaign_name = "This Campaign"
         else:
             campaign_name = f"Campaign {campaign_idx+1}"
         for layout_index, layout in enumerate(campaign.layouts):
@@ -1765,9 +1765,10 @@ def generate_mission_sets_to_names(
                 layout_name = f"{campaign_name}/Layout {layout_index+1}"
             layout_missions: set[int] = set()
             for column_index, column in enumerate(layout.missions):
-                column_name = f"{layout_name} Column {column_index+1}"
                 column_missions = frozenset(mission.mission_id for mission in column if mission.mission_id >= 0)
-                mission_sets_to_names[column_missions] = column_name
+                if len(column) > 2:
+                    column_name = f"{layout_name} Column {column_index+1}"
+                    mission_sets_to_names[column_missions] = column_name
                 layout_missions.update(column_missions)
             mission_sets_to_names[frozenset(layout_missions)] = layout_name
             campaign_missions.update(layout_missions)
