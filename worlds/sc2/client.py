@@ -1703,9 +1703,6 @@ def calc_available_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
     beaten_accessible_missions = {
         mission.mission_id for mission in accessible_missions if mission.mission_id in beaten_missions
     }
-    # Reset the calculation for which rules are considered accessible for tooltip purposes
-    for entry_rule in ctx.custom_mission_order.entry_rules.values():
-        entry_rule.reset_accessibility_cache()
 
     available_missions = {
         mission_order_object.mission_id for mission_order_object in accessible_objects

@@ -323,7 +323,6 @@ class RuleClientData:
     subrules: list[RuleClientData] = field(default_factory=list)
     items: dict[int, int] = field(default_factory=dict)
     amount: int = 0
-    _accessible: bool | None = field(default=None, init=False)
 
     def tooltip(
         self,
@@ -480,7 +479,7 @@ class RuleClientData:
     def shows_single_rule(self) -> bool:
         return len(self.missions) + len(self.subrules) + len(self.items) == 1
 
-    def _is_accessible(self, beaten_missions: set[int], received_items: dict[int, int]) -> bool:
+    def is_accessible(self, beaten_missions: set[int], received_items: dict[int, int]) -> bool:
         satisfied = 0
         for mission in self.missions:
             if mission in beaten_missions:
@@ -492,14 +491,6 @@ class RuleClientData:
             if subrule.is_accessible(beaten_missions, received_items):
                 satisfied += 1
         return satisfied >= self.amount
-
-    def is_accessible(self, beaten_missions: set[int], received_items: dict[int, int]) -> bool:
-        if self._accessible is None:
-            self._accessible = self._is_accessible(beaten_missions, received_items)
-        return self._accessible
-
-    def reset_accessibility_cache(self) -> None:
-        self._accessible = None
 
     @staticmethod
     def empty() -> RuleClientData:
