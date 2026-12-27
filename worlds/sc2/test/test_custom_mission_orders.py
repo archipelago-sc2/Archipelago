@@ -10,6 +10,7 @@ from .. import options
 from ..mission_tables import SC2Mission, SC2Race
 from ..tables import HeroFlag
 from ..mission_order.entry_rules import EntryRule
+from ..mission_order.nodes import SC2MOGenMission
 
 
 class TestCustomMissionOrders(Sc2SetupTestBase):
@@ -378,3 +379,24 @@ class TestCustomMissionOrders(Sc2SetupTestBase):
         )
         self.assertEqual(simplified_value, expected_value)
 
+    def test_entry_rule_simplification_mission_merge(self) -> None:
+        mission = SC2MOGenMission((0, 0, 0,), set())
+        mission.mission = SC2Mission.LIBERATION_DAY
+        start_value = EntryRule(missions=[mission, mission], subrules=[EntryRule(missions=[mission])], amount=1)
+        simplified_value = start_value.simplify()
+        self.assertEqual(simplified_value, EntryRule(missions=[mission], amount=1))
+
+    def test_entry_rule_simplification_no_simplification(self) -> None:
+        mission_1 = SC2MOGenMission((0, 0, 0,), set())
+        mission_1.mission = SC2Mission.LIBERATION_DAY
+        mission_2 = SC2MOGenMission((0, 0, 1,), set())
+        mission_2.mission = SC2Mission.THE_OUTLAWS
+        # Note(mm): This is equivalent to "mission_1 OR (mission_2 AND Raynor Key AND Tychus Key)"
+        # but the simplification algorithm isn't built to handle that kind of operation and the slot data
+        # isn't necessarily smaller
+        start_value = EntryRule(
+            missions=[mission_1, mission_1, mission_2],
+            subrules=[EntryRule(items={"Raynor Key": 1, "Tychus Key": 1}, amount=1)],
+            amount=2
+        )
+        self.assertEqual(start_value, start_value.simplify())

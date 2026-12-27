@@ -195,6 +195,8 @@ class EntryRule:
             return result.subrules[0]
         # and(and()) = and()
         if result.is_all_rule():
+            # Remove duplicated mission IDs
+            result.missions = sorted(set(result.missions), key=lambda x: x.id)
             subrules = {index: subrule for index, subrule in enumerate(result.subrules)}
             subrule_addition_index = len(subrules)
             for subrule_index, subrule in enumerate(result.subrules):
@@ -215,6 +217,8 @@ class EntryRule:
         # or(or()) = or()
         if result.is_any_rule():
             assert result.amount == 1
+            # Remove duplicated mission IDs
+            result.missions = sorted(set(result.missions), key=lambda x: x.id)
             subrules = {index: subrule for index, subrule in enumerate(result.subrules)}
             subrule_addition_index = len(subrules)
             for subrule_index, subrule in enumerate(result.subrules):
