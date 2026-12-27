@@ -1772,8 +1772,6 @@ def generate_mission_sets_to_names(
             mission_sets_to_names[frozenset(layout_missions)] = layout_name
             campaign_missions.update(layout_missions)
         mission_sets_to_names[frozenset(campaign_missions)] = campaign_name
-    for mission_set, name in mission_sets_to_names.items():
-        sc2_logger.info(f"{name}: {sorted(mission_set)}")
     return mission_sets_to_names
 
 
