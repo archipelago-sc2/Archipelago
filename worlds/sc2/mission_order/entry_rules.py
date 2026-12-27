@@ -80,7 +80,7 @@ class EntryRule:
         if not self.is_fulfilled(beaten_missions, in_region_creation=True):
             return -1
         if self.is_always_fulfilled():
-            return 0
+            return self.min_depth
 
         dependent_depths: list[tuple[int, str]] = []
         target_amount = self.resolve_amount()
