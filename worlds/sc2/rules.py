@@ -1718,7 +1718,7 @@ class SC2Logic:
 
     def nova_any_weapon_ability(self, state: CollectionState) -> bool:
         if not self.nova_weapon_split:
-            return self.nova_any_weapon(self, state)
+            return self.nova_any_weapon(state)
         return state.has_any((
             item_names.NOVA_SNIPE,
             item_names.NOVA_PENETRATING_BLAST,
@@ -3813,7 +3813,7 @@ class SC2Logic:
             SC2Mission.IN_THE_ENEMY_S_SHADOW in self.grant_hero_items
             or (
                 self.nova_ranged_weapon(state)
-                self.nova_any_weapon_ability(state)
+                and self.nova_any_weapon_ability(state)
                 and (
                     self.nova_full_stealth(state)
                     or state.has(item_names.NOVA_JUMP_SUIT_MODULE, self.player)
