@@ -81,6 +81,8 @@ class SC2Logic:
         self.kerrigan_total_level_cap = world.options.kerrigan_total_level_cap.value
         if self.kerrigan_total_level_cap < 0:
             self.kerrigan_total_level_cap = KERRIGAN_MAX_LEVEL
+        self.nova_weapon_split = bool(world.options.nova_weapon_split.value)
+        self.nova_weapon_unarmed = bool(world.options.nova_weapon_unarmed.value)
         self.morphling_enabled = bool(world.options.enable_morphling.value)
         self.grant_story_tech = world.options.grant_story_tech.value
         self.spear_of_adun_presence = world.options.spear_of_adun_presence.value
@@ -1714,11 +1716,23 @@ class SC2Logic:
             item_names.NOVA_BLAZEFIRE_GUNBLADE,
         ), self.player)
 
+    def nova_any_weapon_ability(self, state: CollectionState) -> bool:
+        if not self.nova_weapon_split:
+            return self.nova_any_weapon(self, state)
+        return state.has_any((
+            item_names.NOVA_SNIPE,
+            item_names.NOVA_PENETRATING_BLAST,
+            item_names.NOVA_PLASMA_SHOT,
+            item_names.NOVA_DASH_ATTACK,
+            item_names.NOVA_FURY_OF_ONE,
+        ), self.player)
+
     @series(LogicSeries.Nova, SC2Race.ANY, 2)
     def competent_nova(self, state: CollectionState) -> bool:
         # 2 items
         return (
             self.nova_any_weapon(state)
+            and self.nova_any_weapon_ability(state)
             and (
                 self.nova_splash(state)
                 or self.nova_any_suit(state)
@@ -1732,6 +1746,7 @@ class SC2Logic:
         # 3 items
         return (
             self.nova_any_weapon(state)
+            and self.nova_any_weapon_ability(state)
             and self.nova_splash(state)
             and (
                 self.nova_any_suit(state)
@@ -1772,8 +1787,8 @@ class SC2Logic:
     def two_kerrigan_actives(self, state: CollectionState) -> bool:
         return state.count_from_list_unique(item_groups.kerrigan_logic_active_abilities, self.player) >= 2
 
-    def nova_any_nobuild_damage(self, state: CollectionState) -> bool:
-        return state.has_any((
+    def nova_any_nobuild_damage(self, state: CollectionState) -> bool:      
+        return state.has_any((                
             item_names.NOVA_C20A_CANISTER_RIFLE,
             item_names.NOVA_HELLFIRE_SHOTGUN,
             item_names.NOVA_PLASMA_RIFLE,
@@ -1781,6 +1796,12 @@ class SC2Logic:
             item_names.NOVA_BLAZEFIRE_GUNBLADE,
             item_names.NOVA_PULSE_GRENADES,
             item_names.NOVA_DOMINATION,
+            item_names.NOVA_SNIPE,
+            item_names.NOVA_PENETRATING_BLAST,
+            item_names.NOVA_PLASMA_SHOT,
+            item_names.NOVA_DASH_ATTACK,
+            item_names.NOVA_FURY_OF_ONE,
+            item_names.NOVA_BREAK_NECK,
         ), self.player)
 
     def nova_ranged_weapon(self, state: CollectionState) -> bool:
@@ -1791,22 +1812,38 @@ class SC2Logic:
         ), self.player)
 
     def nova_splash(self, state: CollectionState) -> bool:
-        return (
+        if (
             state.has_any((
                 item_names.NOVA_HELLFIRE_SHOTGUN,
                 item_names.NOVA_PULSE_GRENADES,
             ), self.player)
-            or (
-                self.advanced_tactics
+        ): 
+            return True
+        if self.advanced_tactics:
+            if (
+                not self.nova_weapon_split
                 and state.has_any((
                     item_names.NOVA_PLASMA_RIFLE,
                     item_names.NOVA_MONOMOLECULAR_BLADE,
                 ), self.player)
-            )
-        )
-
+            ):
+                return True
+            if (
+                self.nova_weapon_split
+                and state.has_any((
+                    item_names.NOVA_PLASMA_SHOT,
+                    item_names.NOVA_DASH_ATTACK,
+                ), self.player)
+            ):
+                return True
+        return False
+        
     def nova_dash(self, state: CollectionState) -> bool:
-        return state.has_any((item_names.NOVA_MONOMOLECULAR_BLADE, item_names.NOVA_BLINK), self.player)
+        if self.nova_weapon_split and state.has(item_names.NOVA_DASH_ATTACK, self.player):
+            return True
+        if not self.nova_weapon_split and state.has(item_names.NOVA_MONOMOLECULAR_BLADE, self.player):
+            return True
+        return state.has(item_names.NOVA_BLINK, self.player)
 
     def nova_any_suit(self, state: CollectionState) -> bool:
         return state.has_any(item_groups.nova_suits, self.player)
@@ -3401,29 +3438,50 @@ class SC2Logic:
     def hero_handle_defiler(self, state: CollectionState, presence: HeroFlag) -> bool:
         if presence == HeroFlag.NONE:
             return False
-        return (
-            (
-                HeroFlag.NOVA in presence
-                and state.has(item_names.NOVA_JUMP_SUIT_MODULE, self.player)
-                and state.has_any((
+        if (
+            HeroFlag.NOVA in presence
+            and state.has(item_names.NOVA_JUMP_SUIT_MODULE, self.player)
+        ):
+            if ( 
+                state.has_any((
                     item_names.NOVA_DOMINATION,
-                    item_names.NOVA_C20A_CANISTER_RIFLE,
                     item_names.NOVA_PULSE_GRENADES,
                 ), self.player)
-            )
-            or (
-                HeroFlag.KERRIGAN in presence
+            ): 
+                return True
+            if (
+                self.nova_weapon_split
                 and state.has_any((
-                    item_names.KERRIGAN_KINETIC_BLAST,
-                    item_names.KERRIGAN_SPAWN_BANELINGS,
-                    item_names.KERRIGAN_CRUSHING_GRIP,
-                    # item_names.KERRIGAN_LEAPING_STRIKE,
+                    item_names.NOVA_SNIPE,
+                    item_names.NOVA_PLASMA_SHOT,
+                    item_names.NOVA_PENETRATING_BLAST,
                 ), self.player)
-            )
-            or (
-                HeroFlag.ARTANIS in presence
-                and True # TODO (Snarky): Revisit once Artanis is implemented
-            )
+            ): 
+                return True            
+            if (
+                not self.nova_weapon_split
+                and state.has_any((
+                    item_names.NOVA_C20A_CANISTER_RIFLE,
+                    item_names.NOVA_PLASMA_RIFLE,
+                    item_names.NOVA_HELLFIRE_SHOTGUN,
+                ), self.player)
+            ): 
+                return True
+        return (
+            HeroFlag.KERRIGAN in presence
+            and state.has_any((
+                item_names.KERRIGAN_KINETIC_BLAST,
+                item_names.KERRIGAN_SPAWN_BANELINGS,
+                item_names.KERRIGAN_CRUSHING_GRIP,
+                # item_names.KERRIGAN_LEAPING_STRIKE,
+            ), self.player)
+        or
+            HeroFlag.ARTANIS in presence
+            and state.has_any((
+                item_names.ARTANIS_BLADE_WALTZ,
+                item_names.ARTANIS_CLEANSING_SMITE,
+                item_names.ARTANIS_SHADOW_SLICE,
+            ), self.player)
         )
 
     def terran_able_to_snipe_defiler(self, state: CollectionState, presence: HeroFlag = HeroFlag.NONE) -> bool:
@@ -3645,6 +3703,7 @@ class SC2Logic:
     def enemy_intelligence_nova(self, state: CollectionState) -> bool:
         return (
             self.nova_any_weapon(state)
+            and self.nova_any_weapon_ability(state)
             and (
                 self.nova_full_stealth(state)
                 or (
@@ -3660,7 +3719,7 @@ class SC2Logic:
         return self.two_kerrigan_solo_actives(state)
 
     def enemy_intelligence_artanis(self, state: CollectionState) -> bool:
-        return True  # TODO (Snarky): Revisit once Artanis is implemented
+        return self.competent_artanis(state)
 
     def enemy_intelligence_hero(self, state: CollectionState, mission: SC2Mission) -> bool:
         presence = self.get_hero_flag(mission)
@@ -3754,6 +3813,7 @@ class SC2Logic:
             SC2Mission.IN_THE_ENEMY_S_SHADOW in self.grant_hero_items
             or (
                 self.nova_ranged_weapon(state)
+                self.nova_any_weapon_ability(state)
                 and (
                     self.nova_full_stealth(state)
                     or state.has(item_names.NOVA_JUMP_SUIT_MODULE, self.player)
