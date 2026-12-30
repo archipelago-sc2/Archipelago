@@ -1766,7 +1766,7 @@ def generate_mission_sets_to_names(
             layout_missions: set[int] = set()
             for column_index, column in enumerate(layout.missions):
                 column_missions = frozenset(mission.mission_id for mission in column if mission.mission_id >= 0)
-                if len(column) > 2:
+                if len(column_missions) > 2:
                     column_name = f"{layout_name} Column {column_index+1}"
                     mission_sets_to_names[column_missions] = column_name
                 layout_missions.update(column_missions)
