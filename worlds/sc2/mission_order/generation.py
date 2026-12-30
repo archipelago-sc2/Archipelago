@@ -793,7 +793,8 @@ def flag_hero_tech(
     """
     Set the logic grant_hero_items field such that:
     * All solo hero missions get tech granted if grant story tech is set to grant tech
-    * The first 3 missions don't require hero items if they have the HeroStartTech flag.
+    * Missions with the HeroStartTech flag don't require hero items if they are available from the start
+      or are among the first 3 missions.
       Missions are counted by depth, then difficulty, whether or not they have the flag.
     """
     assert world.logic is not None
@@ -845,8 +846,9 @@ def flag_hero_tech(
             mission_data = mission_slot.mission
             heroes = world.hero_presence.get(mission_data, HeroFlag.NONE)
             # Grant hero items if the HeroStartTech flag is set and the mission is in the first 3
+            # or is available from the start
             if (
-                order < MAX_GRANT_BREADTH
+                (depth == 0 or order < MAX_GRANT_BREADTH)
                 and (
                     len(heroes) >= 2
                     or world.options.extra_locations.value != options.LocationInclusion.option_enabled
