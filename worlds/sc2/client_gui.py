@@ -26,14 +26,14 @@ from kivy.uix.scrollview import ScrollView
 from kivy.properties import StringProperty, BooleanProperty, NumericProperty
 
 from .client import (
-    SC2Context, MissionAvailabilityInfo, 
-    calc_unfinished_nodes, calc_available_nodes,
+    SC2Context, MissionAvailabilityInfo,
+    calc_unfinished_nodes,
     is_mission_available, compute_received_items,
     STARCRAFT2,
 )
 from .item.item_descriptions import item_descriptions
 from .item.item_annotations import ITEM_NAME_ANNOTATIONS
-from .mission_order.entry_rules import RuleData, SubRuleRuleData, ItemRuleData
+from .mission_order.entry_rules import RuleClientData
 from .mission_tables import (
     lookup_id_to_mission, campaign_race_exceptions,
     SC2Mission, SC2Race,
@@ -356,7 +356,7 @@ class SC2Manager(GameManager):
         else:
             self.campaign_scroll_panel.border_on = False
         self.last_data_out_of_date = self.ctx.data_out_of_date
-        if len(self.ctx.custom_mission_order) == 0:
+        if len(self.ctx.custom_mission_order.campaigns) == 0:
             self.campaign_panel.add_widget(Label(text="Connect to a world to see a mission layout here."))
             logger.debug(f"UI: Early exit took {time.perf_counter() - start_time}")
             return
@@ -393,7 +393,7 @@ class SC2Manager(GameManager):
             SC2Race.ZERG: convert_button_colour(self.ctx.settings.client.zerg_button_colour),
             SC2Race.PROTOSS: convert_button_colour(self.ctx.settings.client.protoss_button_colour),
         }
-        for campaign_idx, campaign in enumerate(self.ctx.custom_mission_order):
+        for campaign_idx, campaign in self.ctx.custom_mission_order.campaigns.items():
             longest_column = max(len(col) for layout in campaign.layouts for col in layout.missions)
             campaign_layout_height = (
                 LABEL_PADDING_HEIGHT
@@ -559,25 +559,33 @@ class SC2Manager(GameManager):
             text = f"[color={COLOR_MISSION_CLEARED}]{text}[/color]"
         # Map requirements not met
         else:
-            mission_rule, layout_rule, campaign_rule = ctx.mission_id_to_entry_rules[mission.id]
-            mission_has_rule = mission_rule.amount > 0
-            layout_has_rule = layout_rule.amount > 0
+            entry_rules = ctx.custom_mission_order.mission_id_to_entry_rules[mission.id]
+            mission_has_rule = entry_rules.mission_rule.amount > 0
+            layout_has_rule = entry_rules.layout_rule.amount > 0
             extra_reqs = False
             if campaign_locked:
                 text = f"[color={COLOR_MISSION_LOCKED}]{text}[/color]"
                 tooltip += "To unlock this campaign, "
-                shown_rule = campaign_rule
+                shown_rule = entry_rules.campaign_rule
                 extra_reqs = layout_has_rule or mission_has_rule
             elif layout_locked:
                 text = f"[color={COLOR_MISSION_LOCKED}]{text}[/color]"
                 tooltip += "To unlock this questline, "
-                shown_rule = layout_rule
+                shown_rule = entry_rules.layout_rule
                 extra_reqs = mission_has_rule
             else:
                 text = f"[color={COLOR_MISSION_LOCKED}]{text}[/color]"
                 tooltip += "To unlock this mission, "
-                shown_rule = mission_rule
-            rule_tooltip = shown_rule.tooltip(0, lookup_id_to_mission, COLOR_TOOLTIP_DONE, COLOR_TOOLTIP_NOT_DONE)
+                shown_rule = entry_rules.mission_rule
+            rule_tooltip = shown_rule.tooltip(
+                0,
+                lookup_id_to_mission,
+                availability_info.beaten_missions,
+                availability_info.received_items,
+                COLOR_TOOLTIP_DONE,
+                ctx.mission_sets_to_names,
+                ctx.settings.client,
+            )
             tooltip += rule_tooltip.replace(rule_tooltip[0], rule_tooltip[0].lower(), 1)
             extra_word = "are"
             if shown_rule.shows_single_rule():
@@ -741,23 +749,23 @@ class SC2Manager(GameManager):
         menu.open()
 
     def resolve_items_needed(self, mission_id: int) -> Counter[int]:
-        def resolve_rule_to_items(rule: RuleData) -> Counter[int]:
-            if isinstance(rule, SubRuleRuleData):
-                all_items: Counter[int] = Counter()
-                for sub_rule in rule.sub_rules:
+        def resolve_rule_to_items(rule: RuleClientData) -> Counter[int]:
+            all_items: Counter[int] = Counter()
+            if rule.subrules:
+                for sub_rule in rule.subrules:
                     # Take max of each item across all sub-rules
                     all_items |= resolve_rule_to_items(sub_rule)
-                return all_items
-            elif isinstance(rule, ItemRuleData):
-                return Counter(rule.item_ids)
-            else:
-                return Counter()
+            for item_name, item_count in rule.items.items():
+                all_items[item_name] = max(all_items[item_name], item_count)
+            return all_items
 
-        rules = self.ctx.mission_id_to_entry_rules[mission_id]
+        rules = self.ctx.custom_mission_order.mission_id_to_entry_rules[mission_id]
         # Take max value of each item across all rules using '|'
-        return (resolve_rule_to_items(rules.mission_rule) |
-                resolve_rule_to_items(rules.layout_rule) |
-                resolve_rule_to_items(rules.campaign_rule))
+        return (
+            resolve_rule_to_items(rules.mission_rule)
+            | resolve_rule_to_items(rules.layout_rule)
+            | resolve_rule_to_items(rules.campaign_rule)
+        )
 
     def finish_launching(self, dt):
         self.launching = False
@@ -870,5 +878,5 @@ def start_gui(context: SC2Context):
     context.ui = SC2Manager(context)
     context.ui_task = asyncio.create_task(context.ui.async_run(), name="UI")
     import pkgutil
-    data = pkgutil.get_data(SC2World.__module__, "starcraft2.kv").decode()
+    data = pkgutil.get_data(SC2World.__module__, "starcraft2.kv").decode()  # type: ignore[union-attr]
     Builder.load_string(data)

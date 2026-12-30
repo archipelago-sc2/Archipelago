@@ -9,7 +9,8 @@ from BaseClasses import ItemClassification
 from .. import options
 from ..mission_tables import SC2Mission, SC2Race
 from ..tables import HeroFlag
-from ..mission_order import entry_rules
+from ..mission_order.entry_rules import EntryRule
+from ..mission_order.nodes import SC2MOGenMission
 
 
 class TestCustomMissionOrders(Sc2SetupTestBase):
@@ -213,40 +214,32 @@ class TestCustomMissionOrders(Sc2SetupTestBase):
         missions = self.world.custom_mission_order.mission_order_node.campaigns[0].layouts[0].missions
         final_missions = self.world.custom_mission_order.mission_order_node.campaigns[1].layouts[0].missions
         # check mission scope ./0 == first mission
-        self.assertEqual(len(missions[1].entry_rule.rules_to_check), 1)
-        assert isinstance(missions[1].entry_rule.rules_to_check[0], entry_rules.CountMissionsEntryRule)
-        self.assertEqual(missions[1].entry_rule.rules_to_check[0].missions_to_count[0], missions[0])
+        self.assertEqual(len(missions[1].entry_rule.subrules), 1)
+        self.assertEqual(missions[1].entry_rule.subrules[0].missions[0], missions[0])
         # check mission scope ./-8 == second mission
-        self.assertEqual(len(missions[2].entry_rule.rules_to_check), 1)
-        assert isinstance(missions[2].entry_rule.rules_to_check[0], entry_rules.CountMissionsEntryRule)
-        self.assertEqual(missions[2].entry_rule.rules_to_check[0].missions_to_count[0], missions[1])
+        self.assertEqual(len(missions[2].entry_rule.subrules), 1)
+        self.assertEqual(missions[2].entry_rule.subrules[0].missions[0], missions[1])
         # check mission scope ./(1+2)*2+1 == 7
-        self.assertEqual(len(missions[-1].entry_rule.rules_to_check), 1)
-        assert isinstance(missions[-1].entry_rule.rules_to_check[0], entry_rules.CountMissionsEntryRule)
-        self.assertEqual(missions[-1].entry_rule.rules_to_check[0].missions_to_count[0], missions[7])
+        self.assertEqual(len(missions[-1].entry_rule.subrules), 1)
+        self.assertEqual(missions[-1].entry_rule.subrules[0].missions[0], missions[7])
         # check middle mission, point(1, 1) is empty
         self.assertTrue(missions[4].option_empty)
         # check mission scope ./rect(x, y-1, 5, 1) from mission 6=(0, 2) is the middle row (indices 3,-,5)
-        self.assertEqual(len(missions[6].entry_rule.rules_to_check), 1)
-        assert isinstance(missions[6].entry_rule.rules_to_check[0], entry_rules.CountMissionsEntryRule)
-        self.assertIn(missions[3], missions[6].entry_rule.rules_to_check[0].missions_to_count)
-        self.assertIn(missions[5], missions[6].entry_rule.rules_to_check[0].missions_to_count)
+        self.assertEqual(len(missions[6].entry_rule.subrules), 1)
+        self.assertIn(missions[3], missions[6].entry_rule.subrules[0].missions)
+        self.assertIn(missions[5], missions[6].entry_rule.subrules[0].missions)
         # check mission scope ./point(x+1, y-1) from mission 3=(0, 1) is mission 1=(1, 0)
-        self.assertEqual(len(missions[3].entry_rule.rules_to_check), 1)
-        assert isinstance(missions[3].entry_rule.rules_to_check[0], entry_rules.CountMissionsEntryRule)
-        self.assertEqual(missions[3].entry_rule.rules_to_check[0].missions_to_count[0], missions[1])
+        self.assertEqual(len(missions[3].entry_rule.subrules), 1)
+        self.assertEqual(missions[3].entry_rule.subrules[0].missions[0], missions[1])
         # check mission scope ./point(x+1, y-1) from mission 7=(1, 2) is mission 5=(2, 1)
-        self.assertEqual(len(missions[7].entry_rule.rules_to_check), 1)
-        assert isinstance(missions[7].entry_rule.rules_to_check[0], entry_rules.CountMissionsEntryRule)
-        self.assertEqual(missions[7].entry_rule.rules_to_check[0].missions_to_count[0], missions[5])
+        self.assertEqual(len(missions[7].entry_rule.subrules), 1)
+        self.assertEqual(missions[7].entry_rule.subrules[0].missions[0], missions[5])
         # check mission scope ../../../campaign/layout/-1 points to missions[-1]
-        self.assertEqual(len(final_missions[0].entry_rule.rules_to_check), 1)
-        assert isinstance(final_missions[0].entry_rule.rules_to_check[0], entry_rules.CountMissionsEntryRule)
-        self.assertEqual(final_missions[0].entry_rule.rules_to_check[0].missions_to_count[0], missions[-1])
+        self.assertEqual(len(final_missions[0].entry_rule.subrules), 1)
+        self.assertEqual(final_missions[0].entry_rule.subrules[0].missions[0], missions[-1])
         # check mission scope ../../../campaign/layout/point(y, x) from final missions (1, 0) points to missions[3]
-        self.assertEqual(len(final_missions[1].entry_rule.rules_to_check), 1)
-        assert isinstance(final_missions[1].entry_rule.rules_to_check[0], entry_rules.CountMissionsEntryRule)
-        self.assertEqual(final_missions[1].entry_rule.rules_to_check[0].missions_to_count[0], missions[3])
+        self.assertEqual(len(final_missions[1].entry_rule.subrules), 1)
+        self.assertEqual(final_missions[1].entry_rule.subrules[0].missions[0], missions[3])
 
     def test_locked_and_necessary_item_appears_once(self):
         # This is a filler upgrade with a parent
@@ -362,3 +355,48 @@ class TestCustomMissionOrders(Sc2SetupTestBase):
         test_items_in_pool = [item for item in self.multiworld.itempool if item.name == test_item]
         test_items_in_start_inventory = [item for item in self.multiworld.precollected_items[self.player] if item.name == test_item]
         self.assertEqual(len(test_items_in_pool + test_items_in_start_inventory), test_amount)
+
+    def test_entry_rule_simplification_single_subrule(self) -> None:
+        start_value = EntryRule(subrules=[EntryRule(items={item_names.MARINE: 1})])
+        simplified_value = start_value.simplify()
+        self.assertEqual(simplified_value, start_value.subrules[0])
+
+    def test_entry_rule_simplification_any_and_all_collapse(self) -> None:
+        start_value = EntryRule(
+            items={"Raynor Key": 1},
+            subrules=[
+                EntryRule(items={"Tychus Key": 1}),
+                EntryRule(
+                    subrules=[EntryRule(items={"Nova Key": 1}), EntryRule(items={"Swann Key": 1})],
+                    amount=1,
+                ),
+            ]
+        )
+        simplified_value = start_value.simplify()
+        expected_value = EntryRule(
+            items={"Raynor Key": 1, "Tychus Key": 1},
+            subrules=[EntryRule(items={"Nova Key": 1, "Swann Key": 1}, amount=1)]
+        )
+        self.assertEqual(simplified_value, expected_value)
+
+    def test_entry_rule_simplification_mission_merge(self) -> None:
+        mission = SC2MOGenMission((0, 0, 0,), set())
+        mission.mission = SC2Mission.LIBERATION_DAY
+        start_value = EntryRule(missions=[mission, mission], subrules=[EntryRule(missions=[mission])], amount=1)
+        simplified_value = start_value.simplify()
+        self.assertEqual(simplified_value, EntryRule(missions=[mission], amount=1))
+
+    def test_entry_rule_simplification_no_simplification(self) -> None:
+        mission_1 = SC2MOGenMission((0, 0, 0,), set())
+        mission_1.mission = SC2Mission.LIBERATION_DAY
+        mission_2 = SC2MOGenMission((0, 0, 1,), set())
+        mission_2.mission = SC2Mission.THE_OUTLAWS
+        # Note(mm): This is equivalent to "mission_1 OR (mission_2 AND Raynor Key AND Tychus Key)"
+        # but the simplification algorithm isn't built to handle that kind of operation and the slot data
+        # isn't necessarily smaller
+        start_value = EntryRule(
+            missions=[mission_1, mission_1, mission_2],
+            subrules=[EntryRule(items={"Raynor Key": 1, "Tychus Key": 1}, amount=1)],
+            amount=2
+        )
+        self.assertEqual(start_value, start_value.simplify())

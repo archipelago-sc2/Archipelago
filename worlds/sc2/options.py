@@ -3,6 +3,7 @@ import functools
 from dataclasses import fields, Field, dataclass
 from typing import TYPE_CHECKING, Iterable, Any, Type, Iterator, Mapping, NamedTuple
 from datetime import timedelta
+from collections import Counter
 import random
 
 from Options import (
@@ -1281,7 +1282,7 @@ class Sc2ItemDict(OptionCounter, VerifyKeys, Mapping[str, int]):
     valid_keys = set(item_tables.item_table) | set(item_groups.item_name_groups)
 
     def __init__(self, value: dict[str, int]):
-        self.value: dict[str, int] = {key: val for key, val in value.items()}
+        self.value = Counter(value)
 
     @classmethod
     def from_any(cls, data: list[str] | dict[str, int]) -> 'Sc2ItemDict':

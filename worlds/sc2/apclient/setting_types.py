@@ -59,7 +59,7 @@ def parse_colour(colour: Any, default: IColour) -> tuple[str, IColour]:
     if isinstance(colour, int):
         if colour < 0:
             return "Integer colour was negative; expected a value from 0 to 0xffffff", default
-        return "", FColour(
+        return "", IColour(
             ((colour >> 16) & 0xff),
             ((colour >> 8) & 0xff),
             ((colour >> 0) & 0xff),

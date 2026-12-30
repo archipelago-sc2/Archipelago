@@ -26,7 +26,7 @@ class TestWorldIdentity(unittest.TestCase):
         self.assertEqual(first["world_id"], second["world_id"])
         self.assertEqual(first, multiworld.worlds[1].fill_slot_data())
         self.assertEqual(first["version"], 5)
-        self.assertTrue(first["custom_mission_order"])
+        self.assertTrue(first["cmo"])
 
     def test_separate_generations_have_distinct_world_ids(self) -> None:
         first = MultiWorld(1)
