@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING
 from glob import glob
 from pathlib import Path
 import logging
+import xml.etree.ElementTree as ET
 import os
 import queue
 import re
@@ -94,6 +95,7 @@ BANK_TRADE_SEND_SECTION_RECEIVE_REQUEST = "VoidTradeReceiveRequest"
 BANK_TRADE_SEND_KEY_RECEIVE_COUNT = "Count"
 
 # Limit for how many backup banks are saved per bank file
+BANK_TRANSITION_FILE_NAME = "ArchipelagoTransition"
 BANK_BACKUP_FILE_LIMIT = 100
 
 logger = logging.getLogger("Starcraft2")
@@ -251,6 +253,42 @@ class SC2Bank:
                 elif not deleting:
                     f.write(line)
         return None
+
+
+def cleanup_transition_bank(ctx: 'SC2Context') -> None:
+    # Only between SC2 sessions. A mission switch can still be waiting for this bank.
+    folder = user_paths.get_bank_folder(ctx)
+    if isinstance(folder, Error):
+        return
+    backups = Path(folder) / user_paths.BACKUP_DIRNAME
+    try:
+        (Path(folder) / f"{BANK_TRANSITION_FILE_NAME}.SC2Bank").unlink(missing_ok=True)
+        for backup in backups.glob(f"{BANK_TRANSITION_FILE_NAME}_backup_*.SC2Bank"):
+            if backup.stem.rsplit("_", 1)[-1].isdigit():
+                backup.unlink(missing_ok=True)
+    except OSError as error:
+        logger.debug("Could not clean up the transition bank: %s", error)
+
+
+def check_transition_bank(ctx: 'SC2Context', previous: tuple[int, bool]) -> tuple[int, bool]:
+    """Log once per handoff, even if the map cleared the destination between polls."""
+    folder = user_paths.get_bank_folder(ctx)
+    if isinstance(folder, Error):
+        return previous
+    path = Path(folder) / f"{BANK_TRANSITION_FILE_NAME}.SC2Bank"
+    try:
+        modified = path.stat().st_mtime_ns
+        if modified == previous[0]:
+            return previous
+        destination = ET.parse(path).find("./Section[@name='Transition']/Key[@name='Destination']/Value")
+    except (OSError, ET.ParseError):
+        # SC2 may still be writing the file.
+        return previous
+    if destination is not None:
+        logger.debug("Using ArchipelagoTransition.SC2Map to load %s.", destination.get("string"))
+    elif not previous[1]:
+        logger.debug("ArchipelagoTransition.SC2Map consumed the transition bank.")
+    return modified, destination is not None
 
 
 def file_cleanup(ctx: 'SC2Context') -> None | Error[str]:

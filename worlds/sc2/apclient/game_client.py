@@ -48,6 +48,7 @@ class MissionClient:
         'switcher_process',
         'sc2_pid',
         'next_process_check',
+        'transition_bank_state',
         'bonuses',
         'trade_reply_cooldown',
         'last_received_update',
@@ -77,6 +78,7 @@ class MissionClient:
         self.switcher_process = process
         self.sc2_pid: int | None = None
         self.next_process_check = 0.0
+        self.transition_bank_state = (-1, False)
         self.bonuses = [False for _ in range(MAX_BONUS)]
         self.trade_reply_cooldown: int = 0
         self.last_received_update: int = 0
@@ -98,6 +100,8 @@ class MissionClient:
         if self.sc2_pid is None:
             return True
         self.running = is_pid_running(self.sc2_pid)
+        if not self.running:
+            banks.cleanup_transition_bank(self.ctx)
         return self.running
 
     def check_mission_finished(self) -> bool:
@@ -119,6 +123,7 @@ class MissionClient:
         if self.running and self.sc2_pid is not None:
             kill_pid(self.sc2_pid, True)
         self.running = False
+        banks.cleanup_transition_bank(self.ctx)
 
     def do_setup(self) -> bool:
         """Queue a complete setup, retaining a retry request if any bank write fails."""
@@ -212,6 +217,7 @@ class MissionClient:
             self.get_slot_name(),
             self.ctx.world_id,
             self.save_warning_code,
+            next_maps={0: mission},
         )
 
     def reset_mission_state(self) -> None:
@@ -488,6 +494,7 @@ class MissionClient:
             if not self.check_game_running():
                 logger.debug("sc2 process exited")
                 return
+        self.transition_bank_state = banks.check_transition_bank(self.ctx, self.transition_bank_state)
         game_state = 0
         error = banks.send_ap_messages_from_queue(self.ctx, self.ctx.announcements)
         if isinstance(error, Error):
@@ -862,6 +869,7 @@ def launch_game_client(ctx: 'SC2Context', mission_id: int) -> MissionClient | Er
     error = banks.file_cleanup(ctx)
     if isinstance(error, Error):
         return error
+    banks.cleanup_transition_bank(ctx)
     if ctx.slot is None:
         logger.warning(
             "Launching Mission without Archipelago authentication, "
