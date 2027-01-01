@@ -1278,15 +1278,16 @@ class NovaWeaponSplit(Toggle):
     """
     If enabled, Nova Weapons and the Abilities granted by the Weapons
     will be split into seperate items.
-    Max Weapon limit will apply to Weapons and Weapon Abilities
+    Max Weapon limit will apply to Weapons and Weapon Abilities separately.
     """
     display_name = "Nova Weapon Split"
-    
+
 class NovaWeaponUnarmed(Toggle):
     """
     If enabled, Nova will get a weak unarmed weapon from the start.
     The unarmed weapon also adds the associated "Break Neck" ability,
     which will be available based on the Weapon Split option.
+    The unarmed weapon counts towards the "Maximum Weapons" option.
     """
     display_name = "Nova Weapon Unarmed"
 
