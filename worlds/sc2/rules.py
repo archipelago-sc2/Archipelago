@@ -1787,8 +1787,8 @@ class SC2Logic:
     def two_kerrigan_actives(self, state: CollectionState) -> bool:
         return state.count_from_list_unique(item_groups.kerrigan_logic_active_abilities, self.player) >= 2
 
-    def nova_any_nobuild_damage(self, state: CollectionState) -> bool:      
-        return state.has_any((                
+    def nova_any_nobuild_damage(self, state: CollectionState) -> bool:
+        return state.has_any((
             item_names.NOVA_C20A_CANISTER_RIFLE,
             item_names.NOVA_HELLFIRE_SHOTGUN,
             item_names.NOVA_PLASMA_RIFLE,
@@ -1815,9 +1815,10 @@ class SC2Logic:
         if (
             state.has_any((
                 item_names.NOVA_HELLFIRE_SHOTGUN,
+                item_names.NOVA_PENETRATING_BLAST,
                 item_names.NOVA_PULSE_GRENADES,
             ), self.player)
-        ): 
+        ):
             return True
         if self.advanced_tactics:
             if (
@@ -1837,7 +1838,7 @@ class SC2Logic:
             ):
                 return True
         return False
-        
+
     def nova_dash(self, state: CollectionState) -> bool:
         if self.nova_weapon_split and state.has(item_names.NOVA_DASH_ATTACK, self.player):
             return True
@@ -3442,12 +3443,12 @@ class SC2Logic:
             HeroFlag.NOVA in presence
             and state.has(item_names.NOVA_JUMP_SUIT_MODULE, self.player)
         ):
-            if ( 
+            if (
                 state.has_any((
                     item_names.NOVA_DOMINATION,
                     item_names.NOVA_PULSE_GRENADES,
                 ), self.player)
-            ): 
+            ):
                 return True
             if (
                 self.nova_weapon_split
@@ -3456,8 +3457,8 @@ class SC2Logic:
                     item_names.NOVA_PLASMA_SHOT,
                     item_names.NOVA_PENETRATING_BLAST,
                 ), self.player)
-            ): 
-                return True            
+            ):
+                return True
             if (
                 not self.nova_weapon_split
                 and state.has_any((
@@ -3465,7 +3466,7 @@ class SC2Logic:
                     item_names.NOVA_PLASMA_RIFLE,
                     item_names.NOVA_HELLFIRE_SHOTGUN,
                 ), self.player)
-            ): 
+            ):
                 return True
         return (
             HeroFlag.KERRIGAN in presence
