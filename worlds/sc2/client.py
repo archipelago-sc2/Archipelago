@@ -1130,6 +1130,7 @@ class SC2Context(CommonContext):
             self.kerrigan_levels_per_mission_completed = slot_data.get("kerrigan_levels_per_mission_completed", 0)
             self.kerrigan_levels_per_mission_completed_cap = slot_data.get("kerrigan_levels_per_mission_completed_cap", -1)
             self.kerrigan_total_level_cap = slot_data.get("kerrigan_total_level_cap", -1)
+            self.nova_weapon_split = slot_data.get("nova_weapon_split", 0)
             self.enable_morphling = slot_data.get("enable_morphling", EnableMorphling.option_false)
             self.grant_story_tech = slot_data.get("grant_story_tech", GrantStoryTech.option_no_grant)
             self.grant_story_levels = slot_data.get("grant_story_levels", GrantStoryLevels.option_additive)

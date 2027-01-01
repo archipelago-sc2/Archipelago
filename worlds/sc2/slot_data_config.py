@@ -209,6 +209,7 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
     slot_data["kerrigan_levels_per_mission_completed"] = int(world.options.kerrigan_levels_per_mission_completed)
     slot_data["kerrigan_levels_per_mission_completed_cap"] = int(world.options.kerrigan_levels_per_mission_completed_cap)
     slot_data["kerrigan_total_level_cap"] = int(world.options.kerrigan_total_level_cap)
+    slot_data["nova_weapon_split"] = int(world.options.nova_weapon_split)
     slot_data["enable_morphling"] = int(world.options.enable_morphling)
     slot_data["grant_story_tech"] = int(world.options.grant_story_tech)
     slot_data["grant_story_levels"] = int(world.options.grant_story_levels)

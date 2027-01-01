@@ -453,6 +453,13 @@ item_table = {
     item_names.NOVA_IONIC_FORCE_FIELD:       ItemData(1916, T, user_class=NOVA_UPGRADE, apclass=PROG),
     item_names.NOVA_HOLO_DECOY:              ItemData(1917, T, user_class=NOVA_UPGRADE, apclass=PROG),
     item_names.NOVA_NUKE:                    ItemData(1918, T, user_class=NOVA_UPGRADE, apclass=PROG),
+    item_names.NOVA_ELBOW_SMASH:             ItemData(1919, T, user_class=NOVA_UPGRADE, apclass=PROG),
+    item_names.NOVA_BREAK_NECK:              ItemData(1920, T, user_class=NOVA_UPGRADE, apclass=PROG),
+    item_names.NOVA_SNIPE:                   ItemData(1921, T, user_class=NOVA_UPGRADE, apclass=PROG),
+    item_names.NOVA_PENETRATING_BLAST:       ItemData(1922, T, user_class=NOVA_UPGRADE, apclass=PROG),
+    item_names.NOVA_PLASMA_SHOT:             ItemData(1923, T, user_class=NOVA_UPGRADE, apclass=PROG),
+    item_names.NOVA_DASH_ATTACK:             ItemData(1924, T, user_class=NOVA_UPGRADE, apclass=PROG),
+    item_names.NOVA_FURY_OF_ONE:             ItemData(1925, T, user_class=NOVA_UPGRADE, apclass=PROG),
 
     # Terran technologies 3
     item_names.SHOCK_DIVISION_NAPALM_STRIKE:        ItemData(1950, T, user_class=TERRAN_TECHNOLOGY, parent=item_names.SHOCK_DIVISION),
@@ -1392,6 +1399,15 @@ for key, values in upgrade_bundles.items():
         ):
             # Shield handling is trickier as it's max of Ground/Air group, not their sum
             upgrade_bundle_inverted_lookup[value].append(key)
+
+lookup_nova_weapon_to_ability: dict[str, str] = {
+    item_names.NOVA_ELBOW_SMASH: item_names.NOVA_BREAK_NECK,
+    item_names.NOVA_C20A_CANISTER_RIFLE: item_names.NOVA_SNIPE,
+    item_names.NOVA_HELLFIRE_SHOTGUN: item_names.NOVA_PENETRATING_BLAST,
+    item_names.NOVA_PLASMA_RIFLE: item_names.NOVA_PLASMA_SHOT,
+    item_names.NOVA_MONOMOLECULAR_BLADE: item_names.NOVA_DASH_ATTACK,
+    item_names.NOVA_BLAZEFIRE_GUNBLADE: item_names.NOVA_FURY_OF_ONE,
+}
 
 ITEM_ID_TO_NAME: dict[int, str] = {
     data.code: item_name

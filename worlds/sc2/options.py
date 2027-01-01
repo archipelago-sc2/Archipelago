@@ -1274,6 +1274,22 @@ class NovaMaxGadgets(Range):
     range_end = len(item_groups.nova_gadgets)
     default = range_end
 
+class NovaWeaponSplit(Toggle):
+    """
+    If enabled, Nova Weapons and the Abilities granted by the Weapons
+    will be split into seperate items.
+    Max Weapon limit will apply to Weapons and Weapon Abilities separately.
+    """
+    display_name = "Nova Weapon Split"
+
+class NovaWeaponUnarmed(Toggle):
+    """
+    If enabled, Nova will get a weak unarmed weapon from the start.
+    The unarmed weapon also adds the associated "Break Neck" ability,
+    which will be available based on the Weapon Split option.
+    The unarmed weapon counts towards the "Maximum Weapons" option.
+    """
+    display_name = "Nova Weapon Unarmed"
 
 class TakeOverAIAllies(Toggle):
     """
@@ -1980,6 +1996,8 @@ class Starcraft2Options(PerGameCommonOptions):
     grant_story_levels: GrantStoryLevels
     nova_max_weapons: NovaMaxWeapons
     nova_max_gadgets: NovaMaxGadgets
+    nova_weapon_split: NovaWeaponSplit
+    nova_weapon_unarmed: NovaWeaponUnarmed
     enabled_heroes: EnabledHeroes
     hero_presence: HeroPresence
     kerrigan_presence: KerriganPresence
@@ -2095,6 +2113,8 @@ option_groups = [
         NovaPresence,
         NovaMaxWeapons,
         NovaMaxGadgets,
+        NovaWeaponSplit,
+        NovaWeaponUnarmed,
     ]),
     OptionGroup("Race Specific Options", [
         EnableMorphling,

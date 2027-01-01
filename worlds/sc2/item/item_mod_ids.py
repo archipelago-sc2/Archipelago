@@ -420,6 +420,13 @@ item_id_table = {
     item_names.WRAITH_BASELINE_COST:                          ItemModInfo(TerranItemType.Item, 331),
     item_names.WRAITH_BASELINE_ADDONLESS:                     ItemModInfo(TerranItemType.Item, 332),
     item_names.PREDATOR_BASELINE_HEALTH:                      ItemModInfo(TerranItemType.Item, 333),
+    item_names.NOVA_ELBOW_SMASH:                              ItemModInfo(TerranItemType.Item, 334),
+    item_names.NOVA_BREAK_NECK:                               ItemModInfo(TerranItemType.Item, 335),
+    item_names.NOVA_SNIPE:                                    ItemModInfo(TerranItemType.Item, 336),
+    item_names.NOVA_PENETRATING_BLAST:                        ItemModInfo(TerranItemType.Item, 337),
+    item_names.NOVA_PLASMA_SHOT:                              ItemModInfo(TerranItemType.Item, 338),
+    item_names.NOVA_DASH_ATTACK:                              ItemModInfo(TerranItemType.Item, 339),
+    item_names.NOVA_FURY_OF_ONE:                              ItemModInfo(TerranItemType.Item, 340),
 
     item_names.PROGRESSIVE_FIRE_SUPPRESSION_SYSTEM:                ItemModInfo(TerranItemType.Progressive, 0),
     item_names.VULTURE_PROGRESSIVE_REPLENISHABLE_MAGAZINE:         ItemModInfo(TerranItemType.Progressive, 2),

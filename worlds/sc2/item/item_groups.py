@@ -110,6 +110,7 @@ class ItemGroupNames:
     NCO_UPGRADES = "NCO Upgrades"
     NOVA_EQUIPMENT = "Nova Equipment"
     NOVA_WEAPONS = "Nova Weapons"
+    NOVA_WEAPON_SKILLS = "Nova Weapon Skills"
     NOVA_GADGETS = "Nova Gadgets"
     NOVA_SUITS = "Nova Suits"
     NCO_MAX_PROGRESSIVE_ITEMS = "NCO +Items"
@@ -533,6 +534,13 @@ item_name_groups[ItemGroupNames.NOVA_EQUIPMENT] = nova_equipment = [
     item_names.NOVA_IONIC_FORCE_FIELD,
     item_names.NOVA_HOLO_DECOY,
     item_names.NOVA_NUKE,
+    item_names.NOVA_ELBOW_SMASH,
+    item_names.NOVA_SNIPE,
+    item_names.NOVA_PENETRATING_BLAST,
+    item_names.NOVA_PLASMA_SHOT,
+    item_names.NOVA_DASH_ATTACK,
+    item_names.NOVA_FURY_OF_ONE,
+    item_names.NOVA_BREAK_NECK,
 ]
 item_name_groups[ItemGroupNames.NOVA_WEAPONS] = nova_weapons = [
     item_names.NOVA_C20A_CANISTER_RIFLE,
@@ -540,6 +548,15 @@ item_name_groups[ItemGroupNames.NOVA_WEAPONS] = nova_weapons = [
     item_names.NOVA_PLASMA_RIFLE,
     item_names.NOVA_MONOMOLECULAR_BLADE,
     item_names.NOVA_BLAZEFIRE_GUNBLADE,
+    item_names.NOVA_ELBOW_SMASH,
+]
+item_name_groups[ItemGroupNames.NOVA_WEAPON_SKILLS] = nova_weapon_skills = [
+    item_names.NOVA_SNIPE,
+    item_names.NOVA_PENETRATING_BLAST,
+    item_names.NOVA_PLASMA_SHOT,
+    item_names.NOVA_DASH_ATTACK,
+    item_names.NOVA_FURY_OF_ONE,
+    item_names.NOVA_BREAK_NECK,
 ]
 item_name_groups[ItemGroupNames.NOVA_GADGETS] = nova_gadgets = [
     item_names.NOVA_STIM_INFUSION,

@@ -281,7 +281,7 @@ class SC2World(World):
         flag_unreleased_items(item_list)
         calculate_mutator_order(self)
         flag_mutator_items(self, item_list)
-        flag_disabled_items(item_list)
+        flag_disabled_items(self, item_list)
         flag_war_council_items(self, item_list)
         flag_and_add_resource_locations(self, item_list)
         flag_mission_order_required_items(self, item_list)
@@ -1061,13 +1061,38 @@ def flag_unreleased_items(item_list: list[FilterItem]) -> None:
             item.flags |= ItemFilterFlags.Removed
 
 
-def flag_disabled_items(item_list: list[FilterItem]) -> None:
+def flag_disabled_items(world: SC2World, item_list: list[FilterItem]) -> None:
     """
     Remove all disabled items unless they're explicitly locked.
     Will be affected by options in the future.
+
+    Also removes some items disabled by options.
     """
     for item in item_list:
         if (item.name in disabled_items
+            and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
+        ):
+            item.flags |= ItemFilterFlags.Removed
+        if (
+            world.options.nova_weapon_unarmed.value 
+            == world.options.nova_weapon_unarmed.option_true
+            and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
+        ):
+            if (item.name == item_names.NOVA_ELBOW_SMASH):
+                item.flags |= ItemFilterFlags.StartInventory
+        if (
+            world.options.nova_weapon_unarmed.value 
+            == world.options.nova_weapon_unarmed.option_false
+            and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
+        ):
+            if (item.name == item_names.NOVA_ELBOW_SMASH):
+                item.flags |= ItemFilterFlags.Removed
+            if (item.name == item_names.NOVA_BREAK_NECK):
+                item.flags |= ItemFilterFlags.Removed
+        if (
+            world.options.nova_weapon_split.value 
+            == world.options.nova_weapon_split.option_false
+            and item.name in item_groups.nova_weapon_skills
             and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
         ):
             item.flags |= ItemFilterFlags.Removed

@@ -1277,6 +1277,13 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
         if ctx.slot_data_version < 5 and name == item_names.SIEGE_TANK_TRANSPORT_HOOK:
             transport_hook_count += 1
 
+        # Grant Nova weapon abilities if they're not split from the weapons
+        if ctx.nova_weapon_split == 0 and name in item_tables.lookup_nova_weapon_to_ability.keys():
+            nova_weapon_abil_name = item_tables.lookup_nova_weapon_to_ability[name]
+            nova_weapon_data = item_tables.item_table[nova_weapon_abil_name]
+            nova_weapon_id = item_mod_ids.item_id_table[nova_weapon_abil_name]
+            accumulators[nova_weapon_data.race][nova_weapon_id.item_type.flag_word] |= 1 << nova_weapon_id.index
+
         # exists exactly once
         if item_data.quantity == 1 or name in item_groups.item_name_groups[item_groups.ItemGroupNames.UNRELEASED_ITEMS]:
             accumulators[item_data.race][item_id.item_type.flag_word] |= 1 << item_id.index
