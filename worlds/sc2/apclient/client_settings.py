@@ -53,6 +53,15 @@ class ClientSettings:
     mission_locked_text_colour: st.IColour = st.IColour(0xa9, 0xa9, 0xa9)
     mission_final_text_colour: st.IColour = st.IColour(0xff, 0xbc, 0x95)
     mission_final_locked_text_colour: st.IColour = st.IColour(0xc0, 0x86, 0x55)
+    mission_button_text_outline: int = 1
+    mission_button_height_pixels: int = 50
+    mission_button_spacing_pixels: int = 6
+    max_mission_requirements_to_display: int = field(
+        default=10,
+        metadata={
+            "doc": "If a mission requires more than this many missions in its entry rule, the tooltip will be summarized."
+        }
+    )
 
 
 @dataclass(slots=True)
@@ -89,6 +98,30 @@ class BalanceSettings:
         default="modded",
         metadata={
             "doc": "Possible values: 'vanilla', 'modded'. 'modded' changes the Wraith to no longer require a tech lab.",
+        }
+    )
+    predator_health: Literal["vanilla", "modded"] = field(
+        default="modded",
+        metadata={
+            "doc": "Possible values: 'vanilla', 'modded'. 'modded' increases Predator baseline health by 60.",
+        }
+    )
+    swarm_queen_creep_tumor_cost: Literal["energy", "cooldown"] = field(
+        default="cooldown",
+        metadata={
+            "doc": "Possible values: 'energy', 'cooldown'. 'energy' changes the Swarm Queen's Creep Tumors to cost 15 energy and build slower."
+        }
+    )
+    hive_queen_creep_tumor_cost: Literal["energy", "cooldown"] = field(
+        default="energy",
+        metadata={
+            "doc": "Possible values: 'energy', 'cooldown'. 'cooldown' changes the Hive Queen's Creep Tumors to have no energy cost and build faster, but have a 15s cooldown."
+        }
+    )
+    deploy_pylon_cost: Literal["vanilla", "modded"] = field(
+        default="modded",
+        metadata={
+            "doc": "Possible values: 'vanilla', 'modded'. 'modded' lowers the energy cost of Deploy Pylon by 50 and cooldown by half. Warp In Reinforcements is unaffected."
         }
     )
 
@@ -139,6 +172,7 @@ def load_settings(settings: Sc2ClientSettings, logger: Logger) -> None:
                 elif value_field.type == st.IColour:
                     expected = "a colour"
                     assert isinstance(value_field.default, st.IColour)
+                    value: st.IColour | st.FColour
                     error, value = st.parse_colour(value_setting.value, value_field.default)
                     if error:
                         logger.warning(error)

@@ -1,20 +1,23 @@
 
 import uuid
 from typing import TYPE_CHECKING, TypedDict, NotRequired, Required, Any, Literal
-from dataclasses import fields
 from . import options, mission_tables, tables, locations
+from .item import classification_to_name
+from .mission_order import client_data
 
 
 if TYPE_CHECKING:
-    from BaseClasses import MultiWorld
+    from BaseClasses import MultiWorld, Item
     from . import SC2World
+    from .mission_order.mission_order import SC2MissionOrder
+    from .mission_order.entry_rules import EntryRule
 
 
 class Sc2SlotDataDict(TypedDict, total=False):
     version: Required[Literal[5]]
     world_id: str
     game_difficulty: Required[int]
-    custom_mission_order: Required[list[dict[str, Any]]]
+    cmo: Required[client_data.MissionOrderSlotDataDict]
     all_in_map: Required[int]
     final_mission_ids: list[int]
 
@@ -47,6 +50,7 @@ class Sc2SlotDataDict(TypedDict, total=False):
 
     # Scouting
     mission_order_scouting: int
+    item_class_names: dict[str, str]
     mission_item_classification: dict[str, int]
     vanilla_locations: int
     extra_locations: int
@@ -91,6 +95,7 @@ class Sc2SlotDataDict(TypedDict, total=False):
 class Sc2SlotDataDictV4(TypedDict):
     """Slot data members that were removed from v4 -> v5"""
     version: Literal[4]
+    custom_mission_order: list[client_data.V4CampaignSlotData]
     use_nova_wol_fallback: NotRequired[int]
 
 
@@ -121,6 +126,59 @@ def get_sc2_world_id(multiworld: 'MultiWorld') -> str:
     return world_id
 
 
+def get_mission_order_slot_data(custom_mission_order: 'SC2MissionOrder') -> client_data.MissionOrderSlotDataDict:
+    result: client_data.MissionOrderSlotDataDict = {
+        "version": 2,
+        "campaigns": {},
+        "layouts": {},
+        "entry_rules": {},
+    }
+    campaigns = result["campaigns"]
+    layouts = result["layouts"]
+    entry_rules = result["entry_rules"]
+    for campaign_id, campaign in enumerate(custom_mission_order.mission_order_node.campaigns):
+        campaign_slot_data: client_data.CampaignSlotDataDict = {
+            "name": campaign.get_visual_name(),
+            "entry_rule_id": campaign.entry_rule.simplify().to_slot_data(entry_rules),
+        }
+        if campaign.important_beat_event:
+            campaign_slot_data["exits"] = [slot.mission.id for slot in campaign.exits]
+        campaigns[str(campaign_id)] = campaign_slot_data
+        for layout in campaign.layouts:
+            missions: list[list[client_data.MissionSlotDataDict]] = []
+            layout_slot_data: client_data.LayoutSlotDataDict = {
+                "name": layout.get_visual_name(),
+                "campaign_id": campaign_id,
+                "entry_rule_id": layout.entry_rule.simplify().to_slot_data(entry_rules),
+                "missions": missions,
+            }
+            if layout.important_beat_event:
+                layout_slot_data["exits"] = [slot.mission.id for slot in layout.exits]
+            layouts[len(layouts)] = layout_slot_data
+            for column in layout.layout_type.get_visual_layout():
+                missions.append([])
+                for mission_id in column:
+                    mission_slot_data: client_data.MissionSlotDataDict = {}
+                    if mission_id < 0:
+                        missions[-1].append(mission_slot_data)
+                        continue
+                    mission = layout.missions[mission_id]
+                    if mission.option_empty:
+                        missions[-1].append(mission_slot_data)
+                        continue
+                    mission_slot_data["mission_id"] = mission.mission.id
+                    if mission.prev:
+                        mission_slot_data["prev_mission_ids"] = [m.mission.id for m in mission.prev]
+                    if not mission.entry_rule.is_always_fulfilled():
+                        mission_slot_data["entry_rule_id"] = mission.entry_rule.simplify().to_slot_data(entry_rules)
+                    if mission.option_victory_cache != 0:
+                        mission_slot_data["victory_cache_size"] = mission.option_victory_cache
+                    if mission.min_depth > 0:
+                        mission_slot_data["min_depth"] = mission.min_depth
+                    missions[-1].append(mission_slot_data)
+    return result
+
+
 def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
     assert world.logic
     slot_data: Sc2SlotDataDict = {
@@ -135,7 +193,7 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
         "story_hero_replacements": int(world.logic.story_hero_replacements),
         "grant_hero_items": [mission.id for mission in world.logic.grant_hero_items],
         "final_mission_ids": world.custom_mission_order.get_final_mission_ids(),
-        "custom_mission_order": world.custom_mission_order.get_slot_data(),
+        "cmo": get_mission_order_slot_data(world.custom_mission_order),
     }
     if world.options.game_speed != options.GameSpeed.option_default:
         slot_data["game_speed"] = int(world.options.game_speed)
@@ -153,6 +211,7 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
     slot_data["kerrigan_levels_per_mission_completed"] = int(world.options.kerrigan_levels_per_mission_completed)
     slot_data["kerrigan_levels_per_mission_completed_cap"] = int(world.options.kerrigan_levels_per_mission_completed_cap)
     slot_data["kerrigan_total_level_cap"] = int(world.options.kerrigan_total_level_cap)
+    slot_data["nova_weapon_split"] = int(world.options.nova_weapon_split)
     slot_data["enable_morphling"] = int(world.options.enable_morphling)
     slot_data["grant_story_tech"] = int(world.options.grant_story_tech)
     slot_data["grant_story_levels"] = int(world.options.grant_story_levels)
@@ -209,21 +268,38 @@ def fill_slot_data(world: 'SC2World') -> Sc2SlotDataDict:
         slot_data["player_color_nova"] = int(world.options.player_color_nova)
 
     if world.options.mission_order_scouting != options.MissionOrderScouting.option_none:
+        name_to_int = {
+            "Trap": 0,
+            "Filler": 1,
+            "Useful": 2,
+            "Progression": 3,
+        }
+        next_flag_value = max(name_to_int.values()) + 1
         mission_item_classification: dict[str, int] = {}
+
+        def get_classification(item: 'Item') -> str:
+            item_world = world.multiworld.worlds[item.player]
+            if hasattr(item_world, "item_classifications"):
+                candidate = item_world.item_classifications.get(item.name)
+                if candidate is not None:
+                    return candidate
+            return classification_to_name(item.classification)
+
         for location in world.multiworld.get_locations(world.player):
-            # Event do not hold items
-            if not location.is_event:
-                assert location.address is not None
-                assert location.item is not None
-                if locations.is_victory_cache(location.address):
-                    # Ensure that if there are multiple items given for finishing a mission and that at least
-                    # one is progressive, the flag kept is progressive.
-                    location_id = (location.address // locations.VICTORY_MODULO) * locations.VICTORY_MODULO
-                    location_name = world.location_id_to_name[location_id]
-                    old_classification = mission_item_classification.get(location_name, 0)
-                    mission_item_classification[location_name] = old_classification | location.item.classification.as_flag()
-                else:
-                    mission_item_classification[location.name] = location.item.classification.as_flag()
+            # Events do not hold items
+            if location.is_event:
+                continue
+            assert location.address is not None
+            assert location.item is not None
+            class_name = get_classification(location.item)
+            if class_name in name_to_int:
+                class_flag = name_to_int[class_name]
+            else:
+                class_flag = next_flag_value
+                name_to_int[class_name] = next_flag_value
+                next_flag_value += 1
+            mission_item_classification[location.name] = class_flag
+        slot_data["item_class_names"] = {str(int_value): name for name, int_value in name_to_int.items()}
         slot_data["mission_item_classification"] = mission_item_classification
 
     # Disable trade if there is no trade partner

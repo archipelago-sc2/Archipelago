@@ -60,7 +60,7 @@ class TestSupportedUseCases(Sc2SetupTestBase):
             'enabled_campaigns': {
                 SC2Campaign.NCO.campaign_name
             },
-            'shuffle_no_build': options.ShuffleNoBuild.option_false,
+            'shuffle_no_build': 0,
             'mission_order': options.MissionOrder.option_mini_campaign,
         }
 
@@ -645,13 +645,13 @@ class TestSupportedUseCases(Sc2SetupTestBase):
             'preventative_locations': PreventativeLocations.option_enabled,
             'required_tactics': RequiredTactics.option_basic,
             'shuffle_campaigns': ShuffleCampaigns.option_true,
-            'shuffle_no_build': ShuffleNoBuild.option_true,
+            'shuffle_no_build': ShuffleNoBuild.range_end,
             'speedrun_locations': SpeedrunLocations.option_disabled,
             'start_primary_abilities': 0,
             'starter_unit': StarterUnit.option_balanced,
             'starting_supply_per_item': 2,
             'take_over_ai_allies': TakeOverAIAllies.option_false,
-            'vanilla_items_only': VanillaItemsOnly.option_false,
+            'vanilla_items_only': VanillaItemsOnly.option_disabled,
             'victory_cache': 0,
         }
         self.generate_world(world_options)
@@ -684,7 +684,7 @@ class TestSupportedUseCases(Sc2SetupTestBase):
             ],
             'enable_race_swap': EnableRaceSwapVariants.option_shuffle_all_non_vanilla, # Causes no build Kerrigan missions to be present, only nobuilds remain
             'shuffle_campaigns': ShuffleCampaigns.option_true,
-            'shuffle_no_build': ShuffleNoBuild.option_true,
+            'shuffle_no_build': ShuffleNoBuild.range_end,
             'starter_unit': StarterUnit.option_balanced,
             'required_tactics': RequiredTactics.option_basic,
             'kerrigan_levels_per_mission_completed': 0,

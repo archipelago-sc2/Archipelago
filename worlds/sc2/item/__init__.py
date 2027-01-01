@@ -110,6 +110,17 @@ race_to_item_type: dict[SC2Race, Type[ItemTypeEnum]] = {
 }
 
 
+def classification_to_name(classification: ItemClassification) -> str:
+    if classification & ItemClassification.progression:
+        return "Progression"
+    elif classification & ItemClassification.useful:
+        return "Useful"
+    elif classification & ItemClassification.trap:
+        return "Trap"
+    else:
+        return "Filler"
+
+
 class ItemData(NamedTuple):
     code: int
     race: SC2Race
@@ -117,6 +128,7 @@ class ItemData(NamedTuple):
     quantity: int = 1
     parent: str | None = None
     important_for_filtering: bool = False
+    user_class: str = "Filler"
 
     def is_important_for_filtering(self):
         return (
@@ -124,6 +136,7 @@ class ItemData(NamedTuple):
             or self.apclass == ItemClassification.progression
             or self.apclass == ItemClassification.progression_skip_balancing
         )
+
 
 @dataclass
 class FilterItem:

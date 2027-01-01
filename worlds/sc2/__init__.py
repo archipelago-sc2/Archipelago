@@ -119,6 +119,10 @@ class SC2World(World):
 
     item_name_groups = item_groups.item_name_groups  # type: ignore[assignment]
     location_name_groups = location_groups.get_location_groups()
+    item_classifications = {
+        item_name: item_info.user_class
+        for item_name, item_info in item_tables.item_table.items()
+    }
 
     required_client_version = 0, 6, 4
 
@@ -137,6 +141,8 @@ class SC2World(World):
         self.mutator_trap_item_order: list [str] = []
         self.mutation_rate_order: list [str] = []
         self.remove_kerrigan_items = False
+        # Cache the shuffle_no_build exclusions. None means they have not been rolled yet.
+        self.excluded_no_build_missions: set[SC2Mission] | None = None
 
     def create_item(self, name: str) -> StarcraftItem:
         data = item_tables.item_table[name]
@@ -209,19 +215,20 @@ class SC2World(World):
                 )
             self.options.enabled_campaigns.value = enabled_campaigns
 
-        # NCO-only requires no-builds to be able to actually generate
+        # NCO-only requires no-builds to be able to actually generate (The Escape and In The Enemy's Shadow)
+        NCO_ONLY_MIN_NO_BUILD_MISSIONS = 2
         if (self.options.required_tactics < options.RequiredTactics.option_chaos
-            and not self.options.shuffle_no_build
+            and self.options.shuffle_no_build.value < NCO_ONLY_MIN_NO_BUILD_MISSIONS
             and (
                 (self.options.enabled_campaigns.value - {SC2Campaign.EPILOGUE.campaign_name})
                 == {SC2Campaign.NCO.campaign_name}
             )
         ):
             logger.warning(
-                "NCO-only cannot generate without no-build missions; forcing no-build shuffling back on. "
-                "Note this check is disabled on chaos logic."
+                f"NCO-only cannot generate without no-build missions; raising the no-build mission count "
+                f"to {NCO_ONLY_MIN_NO_BUILD_MISSIONS}. Note this check is disabled on chaos logic."
             )
-            self.options.shuffle_no_build.value = options.ShuffleNoBuild.option_true
+            self.options.shuffle_no_build.value = NCO_ONLY_MIN_NO_BUILD_MISSIONS
 
     def create_regions(self) -> None:
         self.logic = SC2Logic(self)
@@ -266,7 +273,7 @@ class SC2World(World):
         flag_unreleased_items(item_list)
         calculate_mutator_order(self)
         flag_mutator_items(self, item_list)
-        flag_disabled_items(item_list)
+        flag_disabled_items(self, item_list)
         flag_war_council_items(self, item_list)
         flag_and_add_resource_locations(self, item_list)
         flag_mission_order_required_items(self, item_list)
@@ -460,7 +467,15 @@ def create_and_flag_explicit_item_locks_and_excludes(world: SC2World) -> list[Fi
     if world.options.exclude_overpowered_items.value == ExcludeOverpoweredItems.option_true:
         for item_name in item_groups.overpowered_items:
             auto_excludes[item_name] = 1
-    if world.options.vanilla_items_only.value == VanillaItemsOnly.option_true:
+    if world.options.vanilla_items_only.value == VanillaItemsOnly.option_vanilla_units:
+        units_and_buildings = {
+            *item_groups.terran_units, *item_groups.terran_buildings,
+            *item_groups.zerg_units, *item_groups.zerg_buildings,
+            *item_groups.protoss_units, *item_groups.protoss_buildings,
+        }
+        for item_name in units_and_buildings.difference(item_groups.vanilla_items):
+            auto_excludes[item_name] = item_tables.item_table[item_name].quantity
+    elif world.options.vanilla_items_only.value == VanillaItemsOnly.option_vanilla_items:
         for item_name, item_data in item_tables.item_table.items():
             if item_name in item_groups.terran_original_progressive_upgrades:
                 auto_excludes[item_name] = max(item_data.quantity - 1, auto_excludes.get(item_name, 0))
@@ -778,7 +793,7 @@ def flag_mission_based_item_excludes(
 def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterItem]]) -> None:
     """Adds the `Allowed_Orphan` flag to items that shouldn't be filtered with their parents, like combat shield"""
     missions = world.custom_mission_order.get_used_missions()
-    MAX_ORPHAN_TERRAN_ITEMS = 4
+    max_orphan_terran_items = 4
     terran_candidate_items: set[str] = set()
     if SC2Mission.PIERCING_OF_THE_SHROUD in missions:
         for item_name in (
@@ -788,6 +803,7 @@ def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterI
             item_names.MARINE_MAGRAIL_MUNITIONS,
             item_names.MEDIC_STABILIZER_MEDPACKS,
             item_names.MARINE_LASER_TARGETING_SYSTEM,
+            item_names.MARINE_U_238_SHELLS,
         ):
             items = item_list.get(item_name, [])
             for item in items:
@@ -796,6 +812,7 @@ def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterI
                     break
     # These rules only trigger on Standard tactics
     if SC2Mission.BELLY_OF_THE_BEAST in missions and world.options.required_tactics == RequiredTactics.option_basic:
+        max_orphan_terran_items = 6
         for item_name in (
             item_names.MARINE_COMBAT_SHIELD,
             item_names.MARINE_STIMPACK,
@@ -803,9 +820,9 @@ def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterI
             item_names.MARINE_MAGRAIL_MUNITIONS,
             item_names.MEDIC_STABILIZER_MEDPACKS,
             item_names.MARINE_LASER_TARGETING_SYSTEM,
+            item_names.MARINE_U_238_SHELLS,
             item_names.FIREBAT_NANO_PROJECTORS,
             item_names.FIREBAT_JUGGERNAUT_PLATING,
-            item_names.FIREBAT_STIMPACK,
             item_names.FIREBAT_MEDPACK,
         ):
             items = item_list.get(item_name, [])
@@ -816,7 +833,7 @@ def flag_allowed_orphan_items(world: SC2World, item_list: dict[str, list[FilterI
     if terran_candidate_items:
         sorted_items = sorted(terran_candidate_items)
         world.random.shuffle(sorted_items)
-        for item_name in sorted_items[:MAX_ORPHAN_TERRAN_ITEMS]:
+        for item_name in sorted_items[:max_orphan_terran_items]:
             items = item_list[item_name]
             for item in items:
                 item.flags |= ItemFilterFlags.AllowedOrphan
@@ -1028,13 +1045,38 @@ def flag_unreleased_items(item_list: list[FilterItem]) -> None:
             item.flags |= ItemFilterFlags.Removed
 
 
-def flag_disabled_items(item_list: list[FilterItem]) -> None:
+def flag_disabled_items(world: SC2World, item_list: list[FilterItem]) -> None:
     """
     Remove all disabled items unless they're explicitly locked.
     Will be affected by options in the future.
+
+    Also removes some items disabled by options.
     """
     for item in item_list:
         if (item.name in disabled_items
+            and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
+        ):
+            item.flags |= ItemFilterFlags.Removed
+        if (
+            world.options.nova_weapon_unarmed.value 
+            == world.options.nova_weapon_unarmed.option_true
+            and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
+        ):
+            if (item.name == item_names.NOVA_ELBOW_SMASH):
+                item.flags |= ItemFilterFlags.StartInventory
+        if (
+            world.options.nova_weapon_unarmed.value 
+            == world.options.nova_weapon_unarmed.option_false
+            and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
+        ):
+            if (item.name == item_names.NOVA_ELBOW_SMASH):
+                item.flags |= ItemFilterFlags.Removed
+            if (item.name == item_names.NOVA_BREAK_NECK):
+                item.flags |= ItemFilterFlags.Removed
+        if (
+            world.options.nova_weapon_split.value 
+            == world.options.nova_weapon_split.option_false
+            and item.name in item_groups.nova_weapon_skills
             and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
         ):
             item.flags |= ItemFilterFlags.Removed

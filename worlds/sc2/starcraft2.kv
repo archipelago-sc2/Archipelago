@@ -36,29 +36,26 @@
     height: self.minimum_height + 15
     padding: [5,0,dp(12),0]
 
-<CampaignLayout>:
+<CampaignContainer>:
     cols: 1
 
-<MissionLayout>:
+<CampaignContent>:
     rows: 1
 
-<RegionLayout>:
+<LayoutContainer>:
     cols: 1
 
-<ColumnLayout>:
+<LayoutContent>:
     rows: 1
 
-<MissionCategory>:
+<ColumnContent>:
     cols: 1
-    spacing: [0,5]
 
 <MissionButton>:
     text_size: self.size
     markup: True
     halign: 'center'
     valign: 'middle'
-    padding: [5,0,5,0]
-    outline_width: 1
     canvas.before:
         Color:
             rgba: (1, 193/255, 86/255, root.is_goal)
