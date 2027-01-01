@@ -51,7 +51,7 @@ from .rules import SC2Logic, get_required_kerrigan_levels
 from . import settings
 from .pool_filter import filter_items
 from .mission_tables import SC2Campaign, SC2Mission, SC2Race, MissionFlag
-from .tables import HeroFlag
+from .tables import HeroFlag, ENEMY_BUFF_MUTATORS
 from .regions import create_mission_order
 from .mission_order.mission_order import SC2MissionOrder
 from worlds.LauncherComponents import components, Component, launch as launch_component
@@ -279,7 +279,7 @@ class SC2World(World):
         flag_start_inventory(self, item_list)
         flag_unused_upgrade_types(self, indexed_item_list)
         flag_unreleased_items(item_list)
-        calculate_mutator_order(self)
+        calculate_mutator_order(self, indexed_item_list)
         flag_mutator_items(self, item_list)
         flag_disabled_items(self, item_list)
         flag_war_council_items(self, item_list)
@@ -386,13 +386,25 @@ def pack_hero_presence(presence: dict[SC2Mission, HeroFlag]) -> dict[str, int]:
     return result
 
 
-def calculate_mutator_order(world: SC2World) -> None:
-    for mutator, lvl in world.options.mutator_trap_item_max_levels.items():
-        world.mutator_trap_item_order.extend(mutator for i in range(lvl))
-    world.random.shuffle(world.mutator_trap_item_order)
-    for mutator, lvl in world.options.mutation_rate_max_levels.items():
-        world.mutation_rate_order.extend(mutator for i in range(lvl))
-    world.random.shuffle(world.mutation_rate_order)
+def calculate_mutator_order(world: SC2World, indexed_items: dict[str, list[FilterItem]]) -> None:
+    excluded = {
+        name: sum(ItemFilterFlags.UserExcluded in item.flags for item in indexed_items[name])
+        for name in mutator_items
+    }
+    allowed_enemy_buffs = [name for name in item_names.ENEMY_BUFF_MUTATOR_ITEMS if not excluded[name]]
+
+    def shuffled_order(levels: Mapping[str, int]) -> list[str]:
+        order: list[str] = []
+        for name, level in levels.items():
+            if name == ENEMY_BUFF_MUTATORS:
+                order += world.random.sample(allowed_enemy_buffs, min(level, len(allowed_enemy_buffs)))
+            else:
+                order += [name] * max(level - excluded[name], 0)
+        world.random.shuffle(order)
+        return order
+
+    world.mutator_trap_item_order = shuffled_order(world.options.mutator_trap_item_max_levels.value)
+    world.mutation_rate_order = shuffled_order(world.options.mutation_rate_max_levels.value)
 
 
 def _get_column_display(index: int, single_row_layout: bool) -> str:

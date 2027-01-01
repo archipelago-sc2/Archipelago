@@ -14,6 +14,38 @@ from ..options import (
     EnabledCampaigns, MissionOrder, ExcludeOverpoweredItems,
     VanillaItemsOnly, MaximumCampaignSize,
 )
+
+
+class TestMutatorExclusions(Sc2SetupTestBase):
+    def check_buffs(self, excluded: dict[str, int], unexcluded: dict[str, int], expected: set[str]) -> None:
+        group = item_groups.ItemGroupNames.ENEMY_BUFF_MUTATORS
+        count = len(item_names.ENEMY_BUFF_MUTATOR_ITEMS)
+        self.generate_world({
+            'excluded_items': excluded,
+            'unexcluded_items': unexcluded,
+            'mutator_trap_item_limit': count,
+            'mutator_trap_item_max_levels': {group: count},
+            'mutation_rate_max_levels': {group: count},
+        })
+        self.assertCountEqual(self.world.mutation_rate_order, expected)
+        self.assertCountEqual(self.world.mutator_trap_item_order, expected)
+        self.assertCountEqual(
+            [item.name for item in self.multiworld.itempool if item.name in item_groups.mutator_items],
+            expected,
+        )
+
+    def test_skip_tiny_but_mighty(self) -> None:
+        tiny = item_names.MUTATOR_TINY_BUT_MIGHTY
+        self.check_buffs({tiny: -1}, {}, set(item_names.ENEMY_BUFF_MUTATOR_ITEMS) - {tiny})
+
+    def test_only_resilient_armor(self) -> None:
+        armor = item_names.MUTATOR_RESILIENT_ARMOR
+        self.check_buffs({item_groups.ItemGroupNames.ENEMY_BUFF_MUTATORS: -1}, {armor: -1}, {armor})
+
+    def test_no_eligible_buffs(self) -> None:
+        self.check_buffs({item_groups.ItemGroupNames.ENEMY_BUFF_MUTATORS: -1}, {}, set())
+
+
 class TestItemFiltering(Sc2SetupTestBase):
     def test_explicit_locks_excludes_interact_and_set_flags(self) -> None:
         world_options = {
