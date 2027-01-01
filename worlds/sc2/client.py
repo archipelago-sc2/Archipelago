@@ -8,6 +8,7 @@ import shutil
 import enum
 import inspect
 import logging
+import logging.handlers
 import multiprocessing
 import os.path
 import tempfile
@@ -17,6 +18,7 @@ import random
 import concurrent.futures
 import time
 import uuid
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, Type, Sequence, Iterable, Mapping, cast
@@ -41,15 +43,11 @@ from .options import (
     MutationRateSource, MutationRateLimit, MutationRateMaxLevels, MutationRateEndpoint,
     DetectorItems,
 )
-from .mission_order.slot_data import CampaignSlotData, LayoutSlotData, MissionSlotData, MissionOrderObjectSlotData
-from .mission_order.entry_rules import SubRuleRuleData, CountMissionsRuleData, MissionEntryRules
+from .mission_order import client_data
 from .tables import HeroFlag
 from .apclient.transfer_data import worker_units
-from . import SC2World
-from .apclient import banks, user_paths, game_client
+from .apclient import banks, user_paths, game_client, client_settings, setting_types
 from .apclient.failable import Error
-import settings as coresettings
-from .settings import Starcraft2Settings
 
 import nest_asyncio
 from .item import item_tables
@@ -58,7 +56,7 @@ from .locations import (
     location_id_to_type,
 )
 from .mission_tables import (
-    lookup_id_to_mission, SC2Campaign, MissionInfo,
+    lookup_id_to_mission, SC2Campaign,
     lookup_id_to_campaign, SC2Mission, campaign_mission_table,
     lookup_id_to_race, SC2Race, MissionFlag,
 )
@@ -69,7 +67,7 @@ from NetUtils import (
 from MultiServer import mark_raw
 
 if TYPE_CHECKING:
-    from .slot_data_config import Sc2SlotDataDict, Sc2SlotDataDictV3
+    from .slot_data_config import Sc2SlotDataDict, Sc2SlotDataDictV3, Sc2SlotDataDictV4
 
 
 sc2_logger = logging.getLogger("Starcraft2")
@@ -97,12 +95,13 @@ STARCRAFT2_WOL = "Starcraft 2 Wings of Liberty"
 # Data version file path.
 # This file is used to tell if the downloaded data are outdated
 # Associated with /download_data command
-def get_metadata_file() -> str:
-    sc2_install_dir = user_paths.get_sc2_install_dir()
+def get_metadata_file(ctx: 'SC2Context') -> str:
+    sc2_install_dir = user_paths.get_sc2_install_dir(ctx)
     if isinstance(sc2_install_dir, Error):
         sc2_logger.error(sc2_install_dir.message)
         return ""
     return os.path.join(sc2_install_dir, "ArchipelagoSC2Metadata.txt")
+
 
 def _remap_color_option(slot_data_version: int, color: int) -> int:
     """Remap colour options for backwards compatibility with older slot data"""
@@ -126,8 +125,10 @@ class ConfigurableOptionInfo(NamedTuple):
 
 @dataclass(slots=True)
 class ConfigurableSettingInfo:
+    group_name: str
     setting_name: str
-    option_class: Type[coresettings.Bool] | Type[str] | Type[int]
+    option_class: Type[bool] | Type[str] | Type[int] | tuple[str, ...]
+    help_text: str
 
 
 class ColouredMessage:
@@ -152,6 +153,24 @@ class ColouredMessage:
         return self
     def send(self, ctx: SC2Context) -> None:
         ctx.on_print_json({"data": self.parts, "cmd": "PrintJSON"})
+
+
+def generate_colour_for_name(name: str) -> str:
+    # Get a deterministic arbitrary colour of sufficient brightness for the item class name
+    colour_hash = zlib.crc32(name.encode('utf-8'))
+    Y = 0xcc if (colour_hash & 0x10000) else 0xbb
+    cb = (colour_hash >> 8) & 0xff
+    cr = colour_hash & 0xff
+    r = int(Y + (1.40200 * (cr - 0x80)))
+    g = int(Y - (0.34414 * (cb - 0x80)) - (0.71414 * (cr - 0x80)))
+    b = int(Y + 1.772200 * (cb - 0x80))
+    if r < 0: r = 0
+    if g < 0: g = 0
+    if b < 0: b = 0
+    if r > 0xff: r = 0xff
+    if g > 0xff: g = 0xff
+    if b > 0xff: b = 0xff
+    return setting_types.hex_colour(setting_types.IColour(r, g, b), prefix="")
 
 
 class StarcraftClientProcessor(ClientCommandProcessor):
@@ -196,47 +215,6 @@ class StarcraftClientProcessor(ClientCommandProcessor):
                     current_difficulty = self.ctx.difficulty_override
                 self.output("Current difficulty: " + ["Casual", "Normal", "Hard", "Brutal"][current_difficulty])
             self.output("To change the difficulty, add the name of the difficulty after the command.")
-            return False
-
-    @mark_raw
-    def _cmd_game_speed(self, game_speed: str = "") -> bool:
-        """Overrides the current game speed for the world.
-         Takes the arguments default, slower, slow, normal, fast, faster"""
-        arguments = game_speed.split()
-        num_arguments = len(arguments)
-
-        if num_arguments > 0:
-            speed_choice = arguments[0].lower()
-            if speed_choice == "default":
-                self.ctx.game_speed_override = 0
-            elif speed_choice == "slower":
-                self.ctx.game_speed_override = 1
-            elif speed_choice == "slow":
-                self.ctx.game_speed_override = 2
-            elif speed_choice == "normal":
-                self.ctx.game_speed_override = 3
-            elif speed_choice == "fast":
-                self.ctx.game_speed_override = 4
-            elif speed_choice == "faster":
-                self.ctx.game_speed_override = 5
-            else:
-                self.output("Unable to parse game speed '" + arguments[0] + "'")
-                return False
-
-            self.output("Game speed set to " + arguments[0])
-            return True
-
-        else:
-            if self.ctx.game_speed == -1:
-                self.output("Please connect to a seed before checking game speed.")
-            else:
-                current_speed = self.ctx.game_speed
-                if self.ctx.game_speed_override >= 0:
-                    current_speed = self.ctx.game_speed_override
-                self.output("Current game speed: "
-                            + ["Default", "Slower", "Slow", "Normal", "Fast", "Faster"][current_speed])
-            self.output("To change the game speed, add the name of the speed after the command,"
-                        " or Default to select based on difficulty.")
             return False
 
     @mark_raw
@@ -441,6 +419,21 @@ class StarcraftClientProcessor(ClientCommandProcessor):
         self._handle_hero_presence_command(args, HeroFlag.ARTANIS, "Artanis", "artanis_presence")
 
     @mark_raw
+    def _cmd_load_settings(self, args: str = "") -> None:
+        """Reloads settings from Documents/Archipelago/sc2settings.ini"""
+        client_settings.load_settings(self.ctx.settings, sc2_logger)
+        user_paths.reset_cache()
+        if self.ctx.ui:
+            self.ctx.ui.pending_redraw = True
+        sc2_logger.info(f"Loaded settings from {client_settings.SETTINGS_FILE_PATH}")
+
+    @mark_raw
+    def _cmd_save_settings(self, args: str = "") -> None:
+        """Saves the current client settings to Documents/Archipelago/sc2settings.ini"""
+        client_settings.write_settings(self.ctx.settings, sc2_logger)
+        sc2_logger.info(f"Wrote settings to {client_settings.SETTINGS_FILE_PATH}")
+
+    @mark_raw
     def _cmd_option(self, option_name: str = "", option_value: str = "") -> None:
         """Sets a Starcraft game option that can be changed after generation. Use "/option list" to see all options."""
 
@@ -478,12 +471,12 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             'lowest_max_supply': ConfigurableOptionInfo('lowest_maximum_supply', options.LowestMaximumSupply, ConfigurableOptionType.INTEGER),
             'research_cost_per_item': ConfigurableOptionInfo('research_cost_reduction_per_item', options.ResearchCostReductionPerItem, ConfigurableOptionType.INTEGER),
             # settings / adjustments
-            'speed': ConfigurableOptionInfo('game_speed', options.GameSpeed),
+            'speed': ConfigurableSettingInfo('game', 'game_speed', ("default", "slower", "slow", "normal", "fast", "faster"), "Override the world's default gamespeed; persists across client resets/connections"),
             'difficulty': ConfigurableOptionInfo('game_difficulty', options.GameDifficulty),
-            'no_forced_camera': ConfigurableSettingInfo('game_disable_forced_camera', Starcraft2Settings.GameDisableForcedCamera),
-            'skip_cutscenes': ConfigurableSettingInfo('game_skip_cutscenes', Starcraft2Settings.GameSkipCutscenes),
+            'no_forced_camera': ConfigurableSettingInfo('game', 'disable_forced_camera', bool, "Stops the game from ever taking control over the player's camera"),
+            'skip_cutscenes': ConfigurableSettingInfo('game', 'skip_cutscenes', bool, "Automatically skips all cutscenes except mission end cutscenes. Stops dialogue from halting progress"),
             'scouting': ConfigurableOptionInfo('mission_order_scouting', options.MissionOrderScouting),
-            'scouting_show_traps': ConfigurableSettingInfo('scouting_show_traps', Starcraft2Settings.ScoutingShowTraps),
+            'scouting_show_traps': ConfigurableSettingInfo('client', 'scouting_show_traps', bool, "If set to true, in-client scouting will show traps as distinct from filler"),
             'enable_morphling': ConfigurableOptionInfo('enable_morphling', options.EnableMorphling, can_break_logic=True),
             'difficulty_damage_modifier': ConfigurableOptionInfo('difficulty_damage_modifier', options.DifficultyDamageModifier),
             'void_trade_age_limit': ConfigurableOptionInfo('trade_age_limit', options.VoidTradeAgeLimit),
@@ -512,27 +505,33 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             .coloured(LOGIC_WARNING, WARNING_COLOUR)
             (" may break logic if changed.\n")
         )
+        option: ConfigurableOptionInfo | ConfigurableSettingInfo | None
         for this_option_name, option in configurable_options.items():
-            option_help_text = inspect.cleandoc(option.option_class.__doc__ or "No description provided.").split('\n', 1)[0]
-            if not option_help_text.endswith("."):
-                option_help_text += "."
+            if isinstance(option, ConfigurableOptionInfo):
+                option_help_text = inspect.cleandoc(option.option_class.__doc__ or "No description provided.").split('\n', 1)[0]
+                if not option_help_text.endswith("."):
+                    option_help_text += "."
+            else:
+                option_help_text = option.help_text
             help_message.coloured(this_option_name, CMD_COLOUR)
             if isinstance(option, ConfigurableOptionInfo):
                 if option.can_break_logic:
                     help_message.coloured(LOGIC_WARNING, WARNING_COLOUR)
                 help_message(": " + " | ".join(option.option_class.options) + f" -- {option_help_text}\n")
             else:
-                if issubclass(option.option_class, int):
-                    help_message(f": integer -- {option_help_text}\n")
-                elif issubclass(option.option_class, coresettings.Bool):
+                if option.option_class == bool:
                     # Note(mm): Copying display order of choices in coreoptions.Toggle
                     help_message(f": false | true -- {option_help_text}\n")
+                elif isinstance(option.option_class, tuple):
+                    help_message(f": ({' | '.join(option.option_class)}) -- {option_help_text}\n")
+                elif issubclass(option.option_class, int):
+                    help_message(f": integer -- {option_help_text}\n")
                 else:
                     help_message(f": {option_help_text}\n")
         help_message("--------------------\nEnter an option without arguments to see its current value.\n")
 
         # Display help text
-        if not option_name or option_name == 'list' or option_name == 'help':
+        if not option_name or option_name == 'list' or option_name == 'help' or option_name == 'show':
             help_message.send(self.ctx)
             return
         option = configurable_options.get(option_name)
@@ -545,25 +544,39 @@ class StarcraftClientProcessor(ClientCommandProcessor):
         if not option_value:
             pass
         elif isinstance(option, ConfigurableSettingInfo):
-            if issubclass(option.option_class, coresettings.Bool):
+            write_settings = True
+            if isinstance(option.option_class, tuple):
+                if option_value not in option.option_class:
+                    self.output(f"{option_value} is not a valid value; must be one of {option.option_class}")
+                    write_settings = False
+                else:
+                    group = getattr(self.ctx.settings, option.group_name)
+                    setattr(group, option.setting_name, option_value)
+            elif option.option_class == bool:
+                group = getattr(self.ctx.settings, option.group_name)
                 if option_value == 'true':
-                    SC2World.settings.__dict__[option.setting_name] = True
+                    setattr(group, option.setting_name, True)
                 elif option_value == 'false':
-                    SC2World.settings.__dict__[option.setting_name] = False
+                    setattr(group, option.setting_name, False)
                 else:
                     self.output(f"{option_value} is not a valid true/false value")
+                    write_settings = False
             elif issubclass(option.option_class, int):
                 try:
                     int_value = int(option_value, base=0)
-                    SC2World.settings.__dict__[option.setting_name] = int_value
+                    group = getattr(self.ctx.settings, option.group_name)
+                    setattr(group, option.setting_name, int_value)
                 except ValueError:
                     self.output(f"{option_value} is not a valid integer")
+                    write_settings = False
             else:
-                SC2World.settings.__dict__[option.setting_name] = option_value
-            force_settings_save_on_close()
+                group = getattr(self.ctx.settings, option.group_name)
+                setattr(group, option.setting_name, option_value)
+            if write_settings:
+                client_settings.write_settings(self.ctx.settings, sc2_logger)
         elif option.option_type == ConfigurableOptionType.ENUM:
             try:
-                new_value = option.option_class.from_text(option_value).value
+                new_value = option.option_class.from_text(option_value).value  # type: ignore[attr-defined]
                 self.ctx.__dict__[option.variable_name] = new_value
             except (KeyError, coreoptions.OptionError) as ex:
                 self.output(f"Unknown option value '{option_value}'")
@@ -579,9 +592,11 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             self.output(f"Unknown option value '{option_value}'")
             return
         if isinstance(option, ConfigurableSettingInfo):
-            presentable_value = str(SC2World.settings.__dict__.get(
-                option.setting_name,
-                Starcraft2Settings.__dict__[option.setting_name])
+            presentable_value = str(
+                getattr(
+                    getattr(self.ctx.settings, option.group_name),
+                    option.setting_name,
+                )
             ).lower()
         elif issubclass(option.option_class, coreoptions.Toggle):
             # get_option_name() will return 'yes' and 'no' for Toggles, which looks wrong in the UI
@@ -644,17 +659,28 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             self.output(f"Color for {faction} set to " + player_colors[self.ctx.__dict__[var_names[faction]]])
 
     @mark_raw
-    def _cmd_windowed_mode(self, true_or_false: str = "") -> None:
+    def _cmd_windowed_mode(self, mode: str = "") -> None:
         """Controls whether sc2 will launch in Windowed mode. Persists across sessions."""
-        if not true_or_false:
-            sc2_logger.info("Use `/windowed_mode [true|false]` to set the windowed mode")
-        elif true_or_false.casefold() in ('t', 'true', 'yes', 'y', '+'):
-            SC2World.settings.game_windowed_mode = True
-            force_settings_save_on_close()
+        if not mode:
+            sc2_logger.info("Use `/windowed_mode [windowed | borderless | fullscreen]` to set the windowed mode")
+        # 0 = Windowed, 1 = Windowed fullscreen, 2 = Fullscreen
+        elif mode.casefold() in ('w', 'window', 'windowed', '0'):
+            self.ctx.settings.game.windowed_mode = "windowed"
+            client_settings.write_settings(self.ctx.settings, sc2_logger)
+        elif mode.casefold() in (
+            'b', 'borderless', '1',
+            'borderless_fullscreen', 'borderlessfullscreen',
+            'windowed_fullscreen', 'windowedfullscreen',
+            'window_fullscreen', 'windowfullscreen',
+        ):
+            self.ctx.settings.game.windowed_mode = "borderless"
+            client_settings.write_settings(self.ctx.settings, sc2_logger)
+        elif mode.casefold() in ('f', 'fullscreen', '2'):
+            self.ctx.settings.game.windowed_mode = "fullscreen"
+            client_settings.write_settings(self.ctx.settings, sc2_logger)
         else:
-            SC2World.settings.game_windowed_mode = False
-            force_settings_save_on_close()
-        sc2_logger.info(f"Windowed mode is: {SC2World.settings.game_windowed_mode}")
+            sc2_logger.info(f"Unrecognized window mode {mode}, expected one of windowed | borderless | fullscreen (w|b|f for short)")
+        sc2_logger.info(f"Windowed mode is: {self.ctx.settings.game.windowed_mode}")
 
     @mark_raw
     def _cmd_mission_check(self, enable_or_disable: str = "") -> bool:
@@ -722,12 +748,23 @@ class StarcraftClientProcessor(ClientCommandProcessor):
     def _cmd_set_path(self, path: str = "") -> bool:
         """Manually set the SC2 install directory (if the automatic detection fails)."""
         if path:
-            SC2World.settings.sc2_install_path = SC2World.settings.Sc2InstallPath(path)
-            force_settings_save_on_close()
-            is_mod_installed_correctly()
+            if path == "default":
+                self.ctx.settings.paths.sc2_install_path = ""
+            else:
+                self.ctx.settings.paths.sc2_install_path = path
+            client_settings.write_settings(self.ctx.settings, sc2_logger)
+            user_paths.reset_cache()
+            is_mod_installed_correctly(self.ctx)
             return True
         else:
-            sc2_logger.warning("When using set_path, you must type the path to your SC2 install directory.")
+            if self.ctx.settings.paths.sc2_install_path:
+                sc2_logger.info(f"The current sc2 path override is '{self.ctx.settings.paths.sc2_install_path}'")
+            else:
+                sc2_logger.info(
+                    f"The current sc2 path is not overridden. "
+                    f"The current detected path is {user_paths.get_sc2_install_dir(self.ctx)}"
+                )
+            sc2_logger.warning("When using set_path, you must type the path to your SC2 install directory, or 'default' to reset it.")
         user_paths.reset_cache()
         return False
 
@@ -739,12 +776,12 @@ class StarcraftClientProcessor(ClientCommandProcessor):
 
     @staticmethod
     def _download_data(ctx: SC2Context) -> bool:
-        sc2_install_dir = user_paths.get_sc2_install_dir()
+        sc2_install_dir = user_paths.get_sc2_install_dir(ctx)
         if isinstance(sc2_install_dir, Error):
             sc2_logger.warning(sc2_install_dir.message)
             return False
-        if os.path.exists(get_metadata_file()):
-            with open(get_metadata_file(), "r") as f:
+        if os.path.exists(get_metadata_file(ctx)):
+            with open(get_metadata_file(ctx), "r") as f:
                 metadata = f.read()
         else:
             metadata = None
@@ -773,7 +810,7 @@ class StarcraftClientProcessor(ClientCommandProcessor):
             zipfile.ZipFile(tempzip).extractall(path=sc2_install_dir)
             sc2_logger.info("Download complete. Package installed.")
             if metadata is not None:
-                with open(get_metadata_file(), "w") as f:
+                with open(get_metadata_file(ctx), "w") as f:
                     f.write(metadata)
             for folder in ap_map_folders:
                 shutil.rmtree(folder + ".backup")
@@ -837,10 +874,20 @@ class SC2Context(CommonContext):
     command_processor = StarcraftClientProcessor
     game = STARCRAFT2
     items_handling = 0b111
+    GAME_SPEED_MAP: dict['setting_types.TGameSpeed', int] = {
+        "default": 0,
+        "slower": 1,
+        "slow": 2,
+        "normal": 3,
+        "fast": 4,
+        "faster": 5,
+    }
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, startup_logger: logging.Logger | None = None, *args, **kwargs) -> None:
         super(SC2Context, self).__init__(*args, **kwargs)
         self.raw_text_parser = SC2JSONtoTextParser(self)  # type: ignore
+        self.settings = client_settings.Sc2ClientSettings()
+        client_settings.load_settings(self.settings, startup_logger or sc2_logger)
 
         self.data_out_of_date: bool = False
         self.world_id = ""
@@ -856,10 +903,7 @@ class SC2Context(CommonContext):
         self.pending_color_update = False
         self.kerrigan_primal_status = 0
         self.enable_morphling = EnableMorphling.default
-        self.custom_mission_order: list[CampaignSlotData] = []
-        self.mission_id_to_entry_rules: dict[int, MissionEntryRules]
-        self.mission_id_to_depth: dict[int, int]
-        self.max_depth: int = 0
+        self.custom_mission_order = client_data.MissionOrderClientData()
         self.final_mission_ids: list[int] = [29]
         self.final_locations: list[int] = []
         self.announcements: queue.Queue = queue.Queue()
@@ -872,7 +916,6 @@ class SC2Context(CommonContext):
         self.location_inclusions_by_flag: dict[LocationFlag, int] = {}
         self.plando_locations: list[str] = []
         self.difficulty_override = -1
-        self.game_speed_override = -1
         self.mission_id_to_location_ids: dict[int, list[int]] = {}
         self.mission_client: game_client.MissionClient | None = None
         self.slot_data_version = 2
@@ -909,17 +952,20 @@ class SC2Context(CommonContext):
         self.trade_response: str | None = None
         self.difficulty_damage_modifier: int = DifficultyDamageModifier.default
         self.mission_order_scouting = MissionOrderScouting.option_none
-        self.mission_item_classification: dict[str, int] | None = None
+        self.mission_item_classification: dict[str, int] = {}
+        self.item_class_names: dict[int, str] = {}
+        self.item_class_to_colour: dict[str, str] = {}
         self.show_war_council_nerfs: int = 0
         self.vanilla_nerf_state: int = 1
         self.mutation_rate_source = MutationRateSource.default
         self.mutation_rate_limit = MutationRateLimit.default
         self.mutation_rate_endpoint = MutationRateEndpoint.default
-        self.mutation_rate_order: list[str] | None = None
+        self.mutation_rate_order: list[str] = []
         self.ghost_spawn_level: int = -1 # Overrides for mutator levels. -1 = don't use override.
         self.void_duplicate_level: int = -1
         self.nydus_network_level: int = -1
         self.detector_items = DetectorItems.option_disabled
+        self.mission_sets_to_names: dict[frozenset, str] = {}
 
     async def server_auth(self, password_requested: bool = False) -> None:
         self.game = STARCRAFT2
@@ -946,27 +992,6 @@ class SC2Context(CommonContext):
 
     def trade_storage_slot(self) -> str:
         return f"{TRADE_DATASTORAGE_SLOT}{self.slot}"
-
-    def _apply_host_settings_to_options(self) -> None:
-        if str(SC2World.settings.game_difficulty).casefold() == 'casual':
-            self.difficulty = GameDifficulty.option_casual
-        elif str(SC2World.settings.game_difficulty).casefold() == 'normal':
-            self.difficulty = GameDifficulty.option_normal
-        elif str(SC2World.settings.game_difficulty).casefold() == 'hard':
-            self.difficulty = GameDifficulty.option_hard
-        elif str(SC2World.settings.game_difficulty).casefold() == 'brutal':
-            self.difficulty = GameDifficulty.option_brutal
-
-        if str(SC2World.settings.game_speed).casefold() == 'slower':
-            self.game_speed = GameSpeed.option_slower
-        elif str(SC2World.settings.game_speed).casefold() == 'slow':
-            self.game_speed = GameSpeed.option_slow
-        elif str(SC2World.settings.game_speed).casefold() == 'normal':
-            self.game_speed = GameSpeed.option_normal
-        elif str(SC2World.settings.game_speed).casefold() == 'fast':
-            self.game_speed = GameSpeed.option_fast
-        elif str(SC2World.settings.game_speed).casefold() == 'faster':
-            self.game_speed = GameSpeed.option_faster
 
     def unpack_hero_presence(self, slot_data: Mapping[str, str | int]) -> dict[SC2Mission, int]:
         result: dict[SC2Mission, int] = {}
@@ -1048,6 +1073,7 @@ class SC2Context(CommonContext):
             ]))
 
             slot_data: 'Sc2SlotDataDict' = args["slot_data"]
+            v4_data = cast('Sc2SlotDataDictV4', slot_data)
             v3_data = cast('Sc2SlotDataDictV3', slot_data)
 
             self.difficulty = slot_data["game_difficulty"]
@@ -1056,67 +1082,16 @@ class SC2Context(CommonContext):
             self.all_in_choice = slot_data["all_in_map"]
             self.slot_data_version = slot_data.get("version", 2)
 
-            self._apply_host_settings_to_options()
-
             if self.slot_data_version < 4:
                 # Maintaining backwards compatibility with older slot data
                 slot_req_table = v3_data["mission_req"]
-
-                first_item = list(slot_req_table.keys())[0]
-                if first_item in [str(campaign.id) for campaign in SC2Campaign]:
-                    # Multi-campaign
-                    mission_req_table = {}
-                    for campaign_id in slot_req_table:
-                        campaign = lookup_id_to_campaign[int(campaign_id)]
-                        mission_req_table[campaign] = {
-                            mission: self.parse_mission_info(mission_info)
-                            for mission, mission_info in slot_req_table[campaign_id].items()
-                        }
-                else:
-                    # Old format
-                    mission_req_table = {
-                        SC2Campaign.GLOBAL: {
-                            mission: self.parse_mission_info(mission_info)
-                            for mission, mission_info in slot_req_table.items()
-                        }
-                    }
-
-                self.custom_mission_order = self.parse_mission_req_table(mission_req_table)
-
-            if self.slot_data_version >= 4:
-                self.custom_mission_order = [
-                    CampaignSlotData(
-                        **{field: value for field, value in campaign_data.items() if field not in ["layouts", "entry_rule"]},
-                        entry_rule=SubRuleRuleData.parse_from_dict(campaign_data["entry_rule"]),
-                        layouts = [
-                            LayoutSlotData(
-                                **{field: value for field, value in layout_data.items() if field not in ["missions", "entry_rule"]},
-                                entry_rule=SubRuleRuleData.parse_from_dict(layout_data["entry_rule"]),
-                                missions = [
-                                    [
-                                        MissionSlotData(
-                                            **{field: value for field, value in mission_data.items() if field != "entry_rule"},
-                                            entry_rule=SubRuleRuleData.parse_from_dict(mission_data.get("entry_rule", {}))
-                                        ) for mission_data in column
-                                    ] for column in layout_data["missions"]
-                                ]
-                            ) for layout_data in campaign_data["layouts"]
-                        ]
-                    ) for campaign_data in slot_data["custom_mission_order"]
-                ]
-            self.mission_id_to_entry_rules = {
-                mission.mission_id: MissionEntryRules(mission.entry_rule, layout.entry_rule, campaign.entry_rule)
-                for campaign in self.custom_mission_order for layout in campaign.layouts
-                for column in layout.missions for mission in column
-            }
-
-            self.mission_id_to_depth = {
-                mission.mission_id: mission.min_depth
-                for campaign in self.custom_mission_order for layout in campaign.layouts
-                for column in layout.missions for mission in column
-            }
-            if self.mission_id_to_depth :
-                self.max_depth = max(self.mission_id_to_depth.values())
+                self.custom_mission_order = client_data.parse_v3_mission_req_table(slot_req_table)
+            elif "custom_mission_order" in v4_data:
+                self.custom_mission_order = client_data.parse_v4_slot_data(v4_data["custom_mission_order"])
+            else:
+                assert slot_data["cmo"]["version"] == 2, "Unknown CMO slot data version"
+                self.custom_mission_order = client_data.parse_slot_data(slot_data["cmo"])
+            client_data.initialize_mission_order_mappings(self.custom_mission_order)
             self.mission_order = slot_data.get("mission_order", MissionOrder.option_vanilla)
             if self.slot_data_version < 4:
                 self.final_mission_ids = [v3_data.get("final_mission", SC2Mission.ALL_IN.id)]
@@ -1155,6 +1130,7 @@ class SC2Context(CommonContext):
             self.kerrigan_levels_per_mission_completed = slot_data.get("kerrigan_levels_per_mission_completed", 0)
             self.kerrigan_levels_per_mission_completed_cap = slot_data.get("kerrigan_levels_per_mission_completed_cap", -1)
             self.kerrigan_total_level_cap = slot_data.get("kerrigan_total_level_cap", -1)
+            self.nova_weapon_split = slot_data.get("nova_weapon_split", 0)
             self.enable_morphling = slot_data.get("enable_morphling", EnableMorphling.option_false)
             self.grant_story_tech = slot_data.get("grant_story_tech", GrantStoryTech.option_no_grant)
             self.grant_story_levels = slot_data.get("grant_story_levels", GrantStoryLevels.option_additive)
@@ -1205,7 +1181,36 @@ class SC2Context(CommonContext):
             self.trade_workers_allowed = slot_data.get("void_trade_workers", VoidTradeWorkers.default)
             self.difficulty_damage_modifier = slot_data.get("difficulty_damage_modifier", DifficultyDamageModifier.option_true)
             self.mission_order_scouting = slot_data.get("mission_order_scouting", MissionOrderScouting.option_none)
-            self.mission_item_classification = slot_data.get("mission_item_classification")
+            self.mission_item_classification = slot_data.get("mission_item_classification", {})
+            item_class_names = slot_data.get("item_class_names")
+            self.item_class_to_colour = {
+                "Filler": "00EEEE",
+                "Trap": "FA8072",
+                "Useful": "6D8BE8",
+                "Progression": "AF99EF",
+                "Progression+Useful": "AF99EF",
+            }
+            if item_class_names is None:
+                # backwards compatibility for pre-API5 slot data
+                self.item_class_names = {
+                    0: "Filler",
+                    1: "Progression",
+                    2: "Useful",
+                    3: "Progression+Useful",
+                    4: "Trap",
+                    5: "Progression",  # progression+trap
+                    6: "Useful",  # useful+trap
+                    7: "Progression+Useful",  # progression+useful+trap
+                }
+            else:
+                # json doesn't allow integer dictionary keys
+                self.item_class_names = {
+                    int(int_value): name for int_value, name in item_class_names.items()
+                }
+                for item_class_name in self.item_class_names.values():
+                    if item_class_name in self.item_class_to_colour:
+                        continue
+                    self.item_class_to_colour[item_class_name] = generate_colour_for_name(item_class_name)
             self.mutation_rate_source = slot_data.get("mutation_rate_source", MutationRateSource.default)
             self.mutation_rate_limit = slot_data.get("mutation_rate_limit", MutationRateLimit.default)
             self.mutation_rate_endpoint = slot_data.get("mutation_rate_endpoint", MutationRateEndpoint.default)
@@ -1232,109 +1237,17 @@ class SC2Context(CommonContext):
                 LocationFlag.PREVENTATIVE: slot_data.get("preventative_locations", PreventativeLocations.default),
             }
             self.plando_locations = slot_data.get("plando_locations", [])
+            self.mission_sets_to_names = generate_mission_sets_to_names(self.custom_mission_order)
 
             self.build_location_to_mission_mapping()
 
             # Looks for the required maps and mods for SC2.
-            maps_present = is_mod_installed_correctly()
-            if os.path.exists(get_metadata_file()):
-                with open(get_metadata_file(), "r") as f:
-                    current_ver = f.read()
-                    sc2_logger.debug(f"Current version: {current_ver}")
-                if is_mod_update_available(DATA_REPO_OWNER, DATA_REPO_NAME, DATA_API_VERSION, current_ver):
-                    (
-                        ColouredMessage().coloured("NOTICE: Update for required files found. ", colour="red")
-                        ("Run ").coloured("/download_data", colour="slateblue")
-                        (" to install.")
-                    ).send(self)
-                    self.data_out_of_date = True
-            elif maps_present:
-                (
-                    ColouredMessage()
-                    .coloured("NOTICE: Your map files may be outdated (version number not found). ", colour="red")
-                    ("Run ").coloured("/download_data", colour="slateblue")
-                    (" to install.")
-                ).send(self)
-                self.data_out_of_date = True
-
-            ColouredMessage("[b]Check the Launcher tab to start playing.[/b]", keep_markup=True).send(self)
+            pool.submit(check_mod_install, self)
 
         elif cmd == "SetReply":
             # Currently can only be Void Trade reply
             self.trade_latest_reply = args
             self.trade_reply_event.set()
-
-    @staticmethod
-    def parse_mission_info(mission_info: dict[str, Any]) -> MissionInfo:
-        if mission_info.get("id") is not None:
-            mission_info["mission"] = lookup_id_to_mission[mission_info["id"]]
-        elif isinstance(mission_info["mission"], int):
-            mission_info["mission"] = lookup_id_to_mission[mission_info["mission"]]
-
-        return MissionInfo(
-            **{field: value for field, value in mission_info.items() if field in MissionInfo._fields}
-        )
-
-    @staticmethod
-    def parse_mission_req_table(mission_req_table: dict[SC2Campaign, dict[Any, MissionInfo]]) -> list[CampaignSlotData]:
-        campaigns: list[tuple[int, CampaignSlotData]] = []
-        rolling_rule_id = 0
-        for (campaign, campaign_data) in mission_req_table.items():
-            if campaign.campaign_name == "Global":
-                campaign_name = ""
-            else:
-                campaign_name = campaign.campaign_name
-            categories: dict[str, list[MissionSlotData]] = {}
-            for mission in campaign_data.values():
-                if mission.category not in categories:
-                    categories[mission.category] = []
-                mission_id = mission.mission.id
-                sub_rules: list[CountMissionsRuleData] = []
-                missions: list[int]
-                if mission.number:
-                    amount = mission.number
-                    missions = [
-                        mission.mission.id
-                        for mission in mission_req_table[campaign].values()
-                    ]
-                    sub_rules.append(CountMissionsRuleData(missions, amount, [campaign_name]))
-                prev_missions: list[int] = []
-                if len(mission.required_world) > 0:
-                    missions = []
-                    for connection in mission.required_world:
-                        if isinstance(connection, dict):
-                            required_campaign = {}
-                            for camp, camp_data in mission_req_table.items():
-                                if camp.id == connection["campaign"]:
-                                    required_campaign = camp_data
-                                    break
-                            required_mission_id = connection["connect_to"]
-                        else:
-                            required_campaign = mission_req_table[connection.campaign]
-                            required_mission_id = connection.connect_to
-                        required_mission = list(required_campaign.values())[required_mission_id - 1]
-                        missions.append(required_mission.mission.id)
-                        if required_mission.category == mission.category:
-                            prev_missions.append(required_mission.mission.id)
-                    if mission.or_requirements:
-                        amount = 1
-                    else:
-                        amount = len(missions)
-                    sub_rules.append(CountMissionsRuleData(missions, amount, missions))
-                entry_rule = SubRuleRuleData(rolling_rule_id, sub_rules, len(sub_rules))
-                rolling_rule_id += 1
-                categories[mission.category].append(MissionSlotData.legacy(mission_id, prev_missions, entry_rule))
-
-            layouts: list[LayoutSlotData] = []
-            for (layout, mission_slots) in categories.items():
-                if layout.startswith("_"):
-                    layout_name = ""
-                else:
-                    layout_name = layout
-                layouts.append(LayoutSlotData.legacy(layout_name, [mission_slots]))
-            campaigns.append((campaign.id, CampaignSlotData.legacy(campaign_name, layouts)))
-        return [data for (_, data) in sorted(campaigns)]
-
 
     def on_print_json(self, args: dict) -> None:
         # goes to this world
@@ -1365,24 +1278,34 @@ class SC2Context(CommonContext):
         self.finished_game = False
         await super(SC2Context, self).disconnect(allow_autoreconnect=allow_autoreconnect)
 
+    def send_starter_cache(self, mission_id: int) -> None:
+        starter_cache_locations: list[int] = []
+        for objective_id in self.mission_id_to_location_ids[mission_id]:
+            location_id = get_location_id(mission_id, objective_id)
+            location_type = location_id_to_type(location_id)
+            if location_type == LocationType.STARTER_CACHE:
+                starter_cache_locations.append(location_id)
+        if starter_cache_locations:
+            async_start(self.send_msgs([{"cmd": "LocationChecks", "locations": starter_cache_locations}]))
+
     def play_mission(self, mission_id: int) -> bool:
         if self.missions_unlocked or is_mission_available(self, mission_id):
-            if self.mission_client and self.mission_client.check_game_running():
-                sc2_logger.info("Cannot start a mission while the game is still running")
+            if (
+                self.mission_client
+                and self.mission_client.check_game_running()
+                and not self.mission_client.check_mission_finished()
+            ):
+                sc2_logger.info("Cannot start a mission while a mission is still in progress")
                 return False
-            mission_client = game_client.launch_game_client(self, mission_id)
-            if isinstance(mission_client, Error):
-                sc2_logger.error(mission_client.message)
-                return False
-            self.mission_client = mission_client
-            starter_cache_locations: list[int] = []
-            for objective_id in self.mission_id_to_location_ids[mission_id]:
-                location_id = get_location_id(mission_id, objective_id)
-                location_type = location_id_to_type(location_id)
-                if location_type == LocationType.STARTER_CACHE:
-                    starter_cache_locations.append(location_id)
-            if starter_cache_locations:
-                async_start(self.send_msgs([{"cmd": "LocationChecks", "locations": starter_cache_locations}]))
+            if not (self.mission_client and self.mission_client.check_game_running()):
+                mission_client = game_client.launch_game_client(self, mission_id)
+                if isinstance(mission_client, Error):
+                    sc2_logger.error(mission_client.message)
+                    return False
+                self.mission_client = mission_client
+            elif self.mission_client.check_mission_finished():
+                self.mission_client.launch_mission_from_client(mission_id)
+            self.send_starter_cache(mission_id)
             return True
         else:
             sc2_logger.info(f"{lookup_id_to_mission[mission_id].mission_name} is not currently unlocked.")
@@ -1391,8 +1314,7 @@ class SC2Context(CommonContext):
     def build_location_to_mission_mapping(self) -> None:
         mission_id_to_location_ids: dict[int, set[int]] = {
             mission.mission_id: set()
-            for campaign in self.custom_mission_order for layout in campaign.layouts
-            for column in layout.missions for mission in column
+            for mission in self.custom_mission_order.missions
         }
 
         for loc in self.server_locations:
@@ -1427,6 +1349,11 @@ class SC2Context(CommonContext):
     def is_mission_completed(self, mission_id: int) -> bool:
         return get_location_id(mission_id, 0) in self.checked_locations
 
+    def get_unfinished_missions(self) -> tuple[set[int], set[int], set[int]]:
+        mission_info = calc_unfinished_nodes(self)
+        unfinished_missions = mission_info.unfinished_missions
+        uncompleted_missions = {mission for mission in unfinished_missions if not self.is_mission_completed(mission)}
+        return mission_info.available_missions, unfinished_missions, uncompleted_missions
 
     async def trade_acquire_storage(self, keep_trying: bool = False) -> dict | None:
         # This function was largely taken from the Pokemon Emerald client
@@ -1519,7 +1446,7 @@ class SC2Context(CommonContext):
         reply = await self.trade_acquire_storage(True)
 
         if reply is None:
-            banks.send_trade_received("FailConnection")
+            banks.send_trade_received(self, "FailConnection")
             return None
 
         # Find available units
@@ -1593,7 +1520,7 @@ class SC2Context(CommonContext):
         ])
         # Write units to bank
         value = f"ReceiveUnits {refunds} " + " ".join(f"{unit} {count}" for (unit, count) in unit_counts.items())
-        banks.send_trade_received(value)
+        banks.send_trade_received(self, value)
         self.trade_response = None
         self.trade_underway = False
 
@@ -1605,7 +1532,7 @@ class SC2Context(CommonContext):
         reply = await self.trade_acquire_storage(True)
 
         if reply is None:
-            banks.send_trade_received("FailConnection")
+            banks.send_trade_received(self, "FailConnection")
             return None
 
         # Create a storage entry for the time the trade was confirmed
@@ -1632,7 +1559,7 @@ class SC2Context(CommonContext):
         ])
 
         # Notify the game
-        banks.send_trade_received("Success")
+        banks.send_trade_received(self, "Success")
         self.trade_response = None
         self.trade_underway = False
 
@@ -1647,7 +1574,13 @@ async def main(arguments: Sequence[str] | None):
         args.url = uri[0]
         handle_url_arg(args, parser)
 
-    ctx = SC2Context(args.connect, args.password)
+    # Set up a startup logger to capture log messages that happen before the UI is ready to display them
+    startup_logger = logging.getLogger("sc2Startup")
+    startup_logger.setLevel(logging.DEBUG)
+    startup_buffer = logging.handlers.BufferingHandler(capacity=100)
+    startup_logger.addHandler(startup_buffer)
+
+    ctx = SC2Context(startup_logger, args.connect, args.password)
     ctx.auth = args.name
     if ctx.server_task is None:
         ctx.server_task = asyncio.create_task(server_loop(ctx), name="ServerLoop")
@@ -1656,39 +1589,66 @@ async def main(arguments: Sequence[str] | None):
         ctx.run_gui()
     ctx.run_cli()
 
+    # Flush the startup log messages
+    async def flush_messages(buffer: logging.handlers.BufferingHandler) -> None:
+        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.1)
+        for message in buffer.buffer:
+            display_message = ColouredMessage()
+            if message.levelno == logging.ERROR:
+                display_message.coloured("Startup error: ", colour="red")
+            elif message.levelno == logging.WARNING:
+                display_message.coloured("Startup warning: ", colour="orange")
+            else:
+                display_message("Startup: ")
+            display_message(message.message).send(ctx)
+        startup_logger.removeHandler(buffer)
+    async_start(flush_messages(startup_buffer))
+
     await ctx.exit_event.wait()
 
     await ctx.shutdown()
 
 
-def calc_unfinished_nodes(
-    ctx: SC2Context
-) -> tuple[list[int], dict[int, list[int]], list[int], set[int]]:
-    unfinished_missions: set[int] = set()
+@dataclass(slots=True)
+class MissionAvailabilityInfo:
+    available_missions: set[int]
+    available_layouts: dict[int, list[int]]
+    available_campaigns: list[int]
+    beaten_missions: set[int]
+    received_items: collections.Counter[int]
+    unfinished_missions: set[int] = field(default_factory=set)
 
-    available_missions, available_layouts, available_campaigns = calc_available_nodes(ctx)
 
-    for mission_id in available_missions:
+def calc_unfinished_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
+    info = calc_available_nodes(ctx)
+
+    for mission_id in info.available_missions:
         objectives = set(ctx.locations_for_mission_id(mission_id))
         if objectives:
             objectives_completed = ctx.checked_locations & objectives
             if len(objectives_completed) < len(objectives):
-                unfinished_missions.add(mission_id)
+                info.unfinished_missions.add(mission_id)
+    return info
 
-    return available_missions, available_layouts, available_campaigns, unfinished_missions
 
 def is_mission_available(ctx: SC2Context, mission_id_to_check: int) -> bool:
-    available_missions, _, _ = calc_available_nodes(ctx)
+    info = calc_available_nodes(ctx)
+    return mission_id_to_check in info.available_missions
 
-    return mission_id_to_check in available_missions
 
-def calc_available_nodes(ctx: SC2Context) -> tuple[list[int], dict[int, list[int]], list[int]]:
-    beaten_missions: set[int] = {mission_id for mission_id in ctx.mission_id_to_entry_rules if ctx.is_mission_completed(mission_id)}
+def calc_available_nodes(ctx: SC2Context) -> MissionAvailabilityInfo:
+    """@returns MissionAvailabilityInfo without `unfinished_missions` populated"""
+    beaten_missions: set[int] = {
+        mission_id
+        for mission_id in ctx.custom_mission_order.mission_id_to_entry_rules
+        if ctx.is_mission_completed(mission_id)
+    }
     received_items = compute_received_items(ctx)
 
-    mission_order_objects: list[MissionOrderObjectSlotData] = []
-    parent_objects: list[list[MissionOrderObjectSlotData]] = []
-    for campaign in ctx.custom_mission_order:
+    mission_order_objects: list[client_data.HasEntryRule] = []
+    parent_objects: list[list[client_data.HasEntryRule]] = []
+    for campaign in ctx.custom_mission_order.campaigns.values():
         mission_order_objects.append(campaign)
         parent_objects.append([])
         for layout in campaign.layouts:
@@ -1701,17 +1661,23 @@ def calc_available_nodes(ctx: SC2Context) -> tuple[list[int], dict[int, list[int
                     mission_order_objects.append(mission)
                     parent_objects.append([campaign, layout])
 
-    candidate_accessible_objects: list[MissionOrderObjectSlotData] = [
+    candidate_accessible_objects: list[client_data.HasEntryRule] = [
         mission_order_object for mission_order_object in mission_order_objects
         if mission_order_object.entry_rule.is_accessible(beaten_missions, received_items)
     ]
 
-    accessible_objects: list[MissionOrderObjectSlotData] = []
+    accessible_objects: list[client_data.HasEntryRule] = []
 
     while len(candidate_accessible_objects) > 0:
-        accessible_missions: list[MissionSlotData] = [mission_order_object for mission_order_object in accessible_objects if isinstance(mission_order_object, MissionSlotData)]
-        beaten_accessible_missions: set[int] = {mission.mission_id for mission in accessible_missions if mission.mission_id in beaten_missions}
-        accessible_objects_to_add: list[MissionOrderObjectSlotData] = []
+        accessible_missions: list[client_data.MissionClientData] = [
+            mission_order_object
+            for mission_order_object in accessible_objects
+            if isinstance(mission_order_object, client_data.MissionClientData)
+        ]
+        beaten_accessible_missions: set[int] = {
+            mission.mission_id for mission in accessible_missions if mission.mission_id in beaten_missions
+        }
+        accessible_objects_to_add: list[client_data.HasEntryRule] = []
         for mission_order_object in candidate_accessible_objects:
             if (
                 mission_order_object.entry_rule.is_accessible(beaten_accessible_missions, received_items)
@@ -1733,41 +1699,42 @@ def calc_available_nodes(ctx: SC2Context) -> tuple[list[int], dict[int, list[int
     accessible_missions = [
         mission_order_object
         for mission_order_object in accessible_objects
-        if isinstance(mission_order_object, MissionSlotData)
+        if isinstance(mission_order_object, client_data.MissionClientData)
     ]
     beaten_accessible_missions = {
         mission.mission_id for mission in accessible_missions if mission.mission_id in beaten_missions
     }
-    for mission_order_object in mission_order_objects:
-        # re-generate tooltip accessibility
-        for sub_rule in mission_order_object.entry_rule.sub_rules:
-            sub_rule.was_accessible = False
-        mission_order_object.entry_rule.is_accessible(beaten_accessible_missions, received_items)
 
-    available_missions: list[int] = [
+    available_missions = {
         mission_order_object.mission_id for mission_order_object in accessible_objects
-        if isinstance(mission_order_object, MissionSlotData)
-    ]
-    available_campaign_objects: list[CampaignSlotData] = [
+        if isinstance(mission_order_object, client_data.MissionClientData)
+    }
+    available_campaign_objects: list[client_data.CampaignClientData] = [
         mission_order_object for mission_order_object in accessible_objects
-        if isinstance(mission_order_object, CampaignSlotData)
+        if isinstance(mission_order_object, client_data.CampaignClientData)
     ]
     available_campaigns: list[int] = [
-        campaign_idx for campaign_idx, campaign in enumerate(ctx.custom_mission_order)
+        campaign_idx for campaign_idx, campaign in ctx.custom_mission_order.campaigns.items()
         if campaign in available_campaign_objects
     ]
-    available_layout_objects: list[LayoutSlotData] = [
+    available_layout_objects: list[client_data.LayoutClientData] = [
         mission_order_object for mission_order_object in accessible_objects
-        if isinstance(mission_order_object, LayoutSlotData)
+        if isinstance(mission_order_object, client_data.LayoutClientData)
     ]
     available_layouts: dict[int, list[int]] = {
         campaign_idx: [
             layout_idx for layout_idx, layout in enumerate(campaign.layouts) if layout in available_layout_objects
         ]
-        for campaign_idx, campaign in enumerate(ctx.custom_mission_order)
+        for campaign_idx, campaign in ctx.custom_mission_order.campaigns.items()
     }
 
-    return available_missions, available_layouts, available_campaigns
+    return MissionAvailabilityInfo(
+        available_missions,
+        available_layouts,
+        available_campaigns,
+        beaten_missions,
+        received_items,
+    )
 
 
 def compute_received_items(ctx: SC2Context) -> collections.Counter[int]:
@@ -1777,9 +1744,66 @@ def compute_received_items(ctx: SC2Context) -> collections.Counter[int]:
     return received_items
 
 
-def is_mod_installed_correctly() -> bool:
+def generate_mission_sets_to_names(
+    custom_mission_order: client_data.MissionOrderClientData
+) -> dict[frozenset, str]:
+    """Generate shortened names for groups of missions based on campaigns, layouts, and columns"""
+    mission_sets_to_names: dict[frozenset, str] = {}
+    for campaign_idx, campaign in custom_mission_order.campaigns.items():
+        campaign_missions: set[int] = set()
+        if campaign.name:
+            campaign_name = campaign.name
+        elif len(custom_mission_order.campaigns) == 1:
+            campaign_name = "This Campaign"
+        else:
+            campaign_name = f"Campaign {campaign_idx+1}"
+        for layout_index, layout in enumerate(campaign.layouts):
+            if layout.name:
+                layout_name = layout.name
+            elif len(campaign.layouts) == 1:
+                layout_name = campaign_name
+            else:
+                layout_name = f"{campaign_name}/Layout {layout_index+1}"
+            layout_missions: set[int] = set()
+            for column_index, column in enumerate(layout.missions):
+                column_missions = frozenset(mission.mission_id for mission in column if mission.mission_id >= 0)
+                if len(column_missions) > 2 and column_missions not in mission_sets_to_names:
+                    column_name = f"{layout_name} Column {column_index+1}"
+                    mission_sets_to_names[column_missions] = column_name
+                layout_missions.update(column_missions)
+            mission_sets_to_names[frozenset(layout_missions)] = layout_name
+            campaign_missions.update(layout_missions)
+        mission_sets_to_names[frozenset(campaign_missions)] = campaign_name
+    return mission_sets_to_names
+
+
+def check_mod_install(ctx: SC2Context) -> None:
+    maps_present = is_mod_installed_correctly(ctx)
+    if os.path.exists(get_metadata_file(ctx)):
+        with open(get_metadata_file(ctx), "r") as f:
+            current_ver = f.read()
+            sc2_logger.debug(f"Current version: {current_ver}")
+        if is_mod_update_available(DATA_REPO_OWNER, DATA_REPO_NAME, DATA_API_VERSION, current_ver):
+            (
+                ColouredMessage().coloured("NOTICE: Update for required files found. ", colour="red")
+                ("Run ").coloured("/download_data", colour="slateblue")
+                (" to install.")
+            ).send(ctx)
+            ctx.data_out_of_date = True
+    elif maps_present:
+        (
+            ColouredMessage()
+            .coloured("NOTICE: Your map files may be outdated (version number not found). ", colour="red")
+            ("Run ").coloured("/download_data", colour="slateblue")
+            (" to install.")
+        ).send(ctx)
+        ctx.data_out_of_date = True
+    ColouredMessage("[b]Check the Launcher tab to start playing.[/b]", keep_markup=True).send(ctx)
+
+
+def is_mod_installed_correctly(ctx: 'SC2Context') -> bool:
     """Searches for all required files."""
-    sc2_path = user_paths.get_sc2_install_dir()
+    sc2_path = user_paths.get_sc2_install_dir(ctx)
     if isinstance(sc2_path, Error):
         sc2_logger.warning(sc2_path.message)
         return False
@@ -1963,20 +1987,6 @@ def is_mod_update_available(owner: str, repo: str, api_version: str, metadata: s
     finally:
         if r1:
             r1.close()
-
-
-_has_forced_save = False
-def force_settings_save_on_close() -> None:
-    """
-    Settings has an existing auto-save feature, but it only triggers if a new key was introduced.
-    Force it to mark things as changed by introducing a new key and then cleaning up.
-    """
-    global _has_forced_save
-    if _has_forced_save:
-        return
-    SC2World.settings.update({'invalid_attribute': True})
-    del SC2World.settings.invalid_attribute
-    _has_forced_save = True
 
 
 def launch(*args: str):

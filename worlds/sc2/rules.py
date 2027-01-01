@@ -81,6 +81,8 @@ class SC2Logic:
         self.kerrigan_total_level_cap = world.options.kerrigan_total_level_cap.value
         if self.kerrigan_total_level_cap < 0:
             self.kerrigan_total_level_cap = KERRIGAN_MAX_LEVEL
+        self.nova_weapon_split = bool(world.options.nova_weapon_split.value)
+        self.nova_weapon_unarmed = bool(world.options.nova_weapon_unarmed.value)
         self.morphling_enabled = bool(world.options.enable_morphling.value)
         self.grant_story_tech = world.options.grant_story_tech.value
         self.spear_of_adun_presence = world.options.spear_of_adun_presence.value
@@ -471,14 +473,14 @@ class SC2Logic:
                     item_names.BLACKHAMMER,
                     # Ships
                     item_names.WRAITH,
-                    item_names.WINGED_NIGHTMARES,
-                    item_names.NIGHT_HAWK,
+                    item_names.PHANTOM_SQUADRON,
+                    item_names.WINGED_NIGHTMARE,
                     item_names.VIKING,
                     item_names.HELS_ANGELS,
                     item_names.SKY_FURY,
                     item_names.LIBERATOR,
                     item_names.MIDNIGHT_RIDERS,
-                    item_names.EMPERORS_GUARDIAN,
+                    item_names.CRIMSON_SERAPH,
                     item_names.VALKYRIE,
                     item_names.BRYNHILDS,
                     item_names.BATTLECRUISER,
@@ -516,7 +518,7 @@ class SC2Logic:
                 # Mercs
                 item_names.WAR_PIGS,
                 item_names.SPARTAN_COMPANY,
-                item_names.WINGED_NIGHTMARES,
+                item_names.PHANTOM_SQUADRON,
                 # RG
                 item_names.SON_OF_KORHAL,
                 item_names.BULWARK_COMPANY,
@@ -549,8 +551,8 @@ class SC2Logic:
                         item_names.PRIDE_OF_AUGUSTGRAD,
                         item_names.BLACKHAMMER,
                         item_names.EMPERORS_SHADOW,
-                        item_names.EMPERORS_GUARDIAN,
-                        item_names.NIGHT_HAWK,
+                        item_names.CRIMSON_SERAPH,
+                        item_names.WINGED_NIGHTMARE,
                         # Mercs
                         item_names.HELS_ANGELS,  # air-to-air
                         item_names.BRYNHILDS,  # air-to-air
@@ -617,7 +619,7 @@ class SC2Logic:
                 state.has(item_names.WRAITH, self.player)
                 and (
                     state.count_from_list_unique((
-                        item_names.WRAITH_ADVANCED_LASER_TECHNOLOGY,
+                        item_names.WRAITH_PULSE_AMPLIFIER,
                         item_names.WRAITH_RESOURCE_EFFICIENCY,
                     ), self.player)
                     + air_upgrade_level
@@ -790,7 +792,7 @@ class SC2Logic:
         """
         return (
             state.has(item_names.VIKING, self.player)
-            or state.has_all((item_names.WRAITH, item_names.WRAITH_ADVANCED_LASER_TECHNOLOGY), self.player)
+            or state.has_all((item_names.WRAITH, item_names.WRAITH_PULSE_AMPLIFIER), self.player)
             or state.has_all((item_names.BATTLECRUISER, item_names.BATTLECRUISER_ATX_LASER_BATTERY), self.player)
             or (
                 self.advanced_tactics
@@ -878,7 +880,10 @@ class SC2Logic:
                 item_names.MEDIC_STABILIZER_MEDPACKS,
             ), self.player)
             or (self.advanced_tactics
-                and state.has(item_names.MARINE_LASER_TARGETING_SYSTEM, self.player)
+                and state.has_all((
+                    item_names.MARINE_LASER_TARGETING_SYSTEM,
+                    item_names.MARINE_U_238_SHELLS,
+                ), self.player)
             )
         )
 
@@ -1711,11 +1716,23 @@ class SC2Logic:
             item_names.NOVA_BLAZEFIRE_GUNBLADE,
         ), self.player)
 
+    def nova_any_weapon_ability(self, state: CollectionState) -> bool:
+        if not self.nova_weapon_split:
+            return self.nova_any_weapon(state)
+        return state.has_any((
+            item_names.NOVA_SNIPE,
+            item_names.NOVA_PENETRATING_BLAST,
+            item_names.NOVA_PLASMA_SHOT,
+            item_names.NOVA_DASH_ATTACK,
+            item_names.NOVA_FURY_OF_ONE,
+        ), self.player)
+
     @series(LogicSeries.Nova, SC2Race.ANY, 2)
     def competent_nova(self, state: CollectionState) -> bool:
         # 2 items
         return (
             self.nova_any_weapon(state)
+            and self.nova_any_weapon_ability(state)
             and (
                 self.nova_splash(state)
                 or self.nova_any_suit(state)
@@ -1729,6 +1746,7 @@ class SC2Logic:
         # 3 items
         return (
             self.nova_any_weapon(state)
+            and self.nova_any_weapon_ability(state)
             and self.nova_splash(state)
             and (
                 self.nova_any_suit(state)
@@ -1778,6 +1796,12 @@ class SC2Logic:
             item_names.NOVA_BLAZEFIRE_GUNBLADE,
             item_names.NOVA_PULSE_GRENADES,
             item_names.NOVA_DOMINATION,
+            item_names.NOVA_SNIPE,
+            item_names.NOVA_PENETRATING_BLAST,
+            item_names.NOVA_PLASMA_SHOT,
+            item_names.NOVA_DASH_ATTACK,
+            item_names.NOVA_FURY_OF_ONE,
+            item_names.NOVA_BREAK_NECK,
         ), self.player)
 
     def nova_ranged_weapon(self, state: CollectionState) -> bool:
@@ -1788,22 +1812,39 @@ class SC2Logic:
         ), self.player)
 
     def nova_splash(self, state: CollectionState) -> bool:
-        return (
+        if (
             state.has_any((
                 item_names.NOVA_HELLFIRE_SHOTGUN,
+                item_names.NOVA_PENETRATING_BLAST,
                 item_names.NOVA_PULSE_GRENADES,
             ), self.player)
-            or (
-                self.advanced_tactics
+        ):
+            return True
+        if self.advanced_tactics:
+            if (
+                not self.nova_weapon_split
                 and state.has_any((
                     item_names.NOVA_PLASMA_RIFLE,
                     item_names.NOVA_MONOMOLECULAR_BLADE,
                 ), self.player)
-            )
-        )
+            ):
+                return True
+            if (
+                self.nova_weapon_split
+                and state.has_any((
+                    item_names.NOVA_PLASMA_SHOT,
+                    item_names.NOVA_DASH_ATTACK,
+                ), self.player)
+            ):
+                return True
+        return False
 
     def nova_dash(self, state: CollectionState) -> bool:
-        return state.has_any((item_names.NOVA_MONOMOLECULAR_BLADE, item_names.NOVA_BLINK), self.player)
+        if self.nova_weapon_split and state.has(item_names.NOVA_DASH_ATTACK, self.player):
+            return True
+        if not self.nova_weapon_split and state.has(item_names.NOVA_MONOMOLECULAR_BLADE, self.player):
+            return True
+        return state.has(item_names.NOVA_BLINK, self.player)
 
     def nova_any_suit(self, state: CollectionState) -> bool:
         return state.has_any(item_groups.nova_suits, self.player)
@@ -2830,7 +2871,7 @@ class SC2Logic:
                 or state.has_all((
                     item_names.WRAITH,
                     item_names.WRAITH_RESOURCE_EFFICIENCY,
-                    item_names.WRAITH_ADVANCED_LASER_TECHNOLOGY,
+                    item_names.WRAITH_PULSE_AMPLIFIER,
                 ), self.player)
                 or state.has_all((
                     item_names.PREDATOR,
@@ -3040,7 +3081,7 @@ class SC2Logic:
             or (
                 state.has(item_names.WRAITH, self.player)
                 and state.has_any((
-                    item_names.WRAITH_ADVANCED_LASER_TECHNOLOGY,
+                    item_names.WRAITH_PULSE_AMPLIFIER,
                     item_names.WRAITH_RESOURCE_EFFICIENCY,
                 ), self.player)
             )
@@ -3138,17 +3179,15 @@ class SC2Logic:
                 item_names.WRAITH,
                 item_names.SIEGE_TANK,
                 item_names.BATTLECRUISER,
-                item_names.NIGHT_HAWK,
+                item_names.WINGED_NIGHTMARE,
                 item_names.NIGHT_WOLF,
                 item_names.SHOCK_DIVISION,
                 item_names.SKY_FURY,
             ), self.player)
             or state.has_all((item_names.VALKYRIE, item_names.VALKYRIE_FLECHETTE_MISSILES), self.player)
             or state.has_all((item_names.RAVEN, item_names.RAVEN_HUNTER_SEEKER_WEAPON), self.player)
-            or (
-                state.has_any((item_names.LIBERATOR, item_names.EMPERORS_GUARDIAN), self.player)
-                and state.has(item_names.LIBERATOR_RAID_ARTILLERY, self.player)
-            )
+            or state.has_all((item_names.LIBERATOR, item_names.LIBERATOR_RAID_ARTILLERY), self.player)
+            or state.has_all((item_names.CRIMSON_SERAPH, item_names.CRIMSON_SERAPH_RAID_ARTILLERY), self.player)
             or state.has_all((item_names.REAPER, item_names.REAPER_JET_PACK_OVERDRIVE), self.player)
             or state.has_all((item_names.WARHOUND, item_names.WARHOUND_JUMP_JETS), self.player)
             or (
@@ -3157,7 +3196,7 @@ class SC2Logic:
                     state.has_any((
                         item_names.HELS_ANGELS,
                         item_names.DUSK_WINGS,
-                        item_names.WINGED_NIGHTMARES,
+                        item_names.PHANTOM_SQUADRON,
                         item_names.SIEGE_BREAKERS,
                         item_names.BRYNHILDS,
                         item_names.JACKSONS_REVENGE,
@@ -3291,7 +3330,7 @@ class SC2Logic:
                     or state.has_all((item_names.LIBERATOR, item_names.LIBERATOR_RAID_ARTILLERY), self.player)
                     or state.has_all((item_names.VALKYRIE, item_names.VALKYRIE_FLECHETTE_MISSILES), self.player)
                     or (self.advanced_tactics
-                        and (state.has_all((item_names.WRAITH, item_names.WRAITH_ADVANCED_LASER_TECHNOLOGY), self.player))
+                        and (state.has_all((item_names.WRAITH, item_names.WRAITH_PULSE_AMPLIFIER), self.player))
                     )
                 )
             )
@@ -3400,29 +3439,50 @@ class SC2Logic:
     def hero_handle_defiler(self, state: CollectionState, presence: HeroFlag) -> bool:
         if presence == HeroFlag.NONE:
             return False
-        return (
-            (
-                HeroFlag.NOVA in presence
-                and state.has(item_names.NOVA_JUMP_SUIT_MODULE, self.player)
-                and state.has_any((
+        if (
+            HeroFlag.NOVA in presence
+            and state.has(item_names.NOVA_JUMP_SUIT_MODULE, self.player)
+        ):
+            if (
+                state.has_any((
                     item_names.NOVA_DOMINATION,
-                    item_names.NOVA_C20A_CANISTER_RIFLE,
                     item_names.NOVA_PULSE_GRENADES,
                 ), self.player)
-            )
-            or (
-                HeroFlag.KERRIGAN in presence
+            ):
+                return True
+            if (
+                self.nova_weapon_split
                 and state.has_any((
-                    item_names.KERRIGAN_KINETIC_BLAST,
-                    item_names.KERRIGAN_SPAWN_BANELINGS,
-                    item_names.KERRIGAN_CRUSHING_GRIP,
-                    # item_names.KERRIGAN_LEAPING_STRIKE,
+                    item_names.NOVA_SNIPE,
+                    item_names.NOVA_PLASMA_SHOT,
+                    item_names.NOVA_PENETRATING_BLAST,
                 ), self.player)
-            )
-            or (
-                HeroFlag.ARTANIS in presence
-                and True # TODO (Snarky): Revisit once Artanis is implemented
-            )
+            ):
+                return True
+            if (
+                not self.nova_weapon_split
+                and state.has_any((
+                    item_names.NOVA_C20A_CANISTER_RIFLE,
+                    item_names.NOVA_PLASMA_RIFLE,
+                    item_names.NOVA_HELLFIRE_SHOTGUN,
+                ), self.player)
+            ):
+                return True
+        return (
+            HeroFlag.KERRIGAN in presence
+            and state.has_any((
+                item_names.KERRIGAN_KINETIC_BLAST,
+                item_names.KERRIGAN_SPAWN_BANELINGS,
+                item_names.KERRIGAN_CRUSHING_GRIP,
+                # item_names.KERRIGAN_LEAPING_STRIKE,
+            ), self.player)
+        or
+            HeroFlag.ARTANIS in presence
+            and state.has_any((
+                item_names.ARTANIS_BLADE_WALTZ,
+                item_names.ARTANIS_CLEANSING_SMITE,
+                item_names.ARTANIS_SHADOW_SLICE,
+            ), self.player)
         )
 
     def terran_able_to_snipe_defiler(self, state: CollectionState, presence: HeroFlag = HeroFlag.NONE) -> bool:
@@ -3644,6 +3704,7 @@ class SC2Logic:
     def enemy_intelligence_nova(self, state: CollectionState) -> bool:
         return (
             self.nova_any_weapon(state)
+            and self.nova_any_weapon_ability(state)
             and (
                 self.nova_full_stealth(state)
                 or (
@@ -3659,7 +3720,7 @@ class SC2Logic:
         return self.two_kerrigan_solo_actives(state)
 
     def enemy_intelligence_artanis(self, state: CollectionState) -> bool:
-        return True  # TODO (Snarky): Revisit once Artanis is implemented
+        return self.competent_artanis(state)
 
     def enemy_intelligence_hero(self, state: CollectionState, mission: SC2Mission) -> bool:
         presence = self.get_hero_flag(mission)
@@ -3753,6 +3814,7 @@ class SC2Logic:
             SC2Mission.IN_THE_ENEMY_S_SHADOW in self.grant_hero_items
             or (
                 self.nova_ranged_weapon(state)
+                and self.nova_any_weapon_ability(state)
                 and (
                     self.nova_full_stealth(state)
                     or state.has(item_names.NOVA_JUMP_SUIT_MODULE, self.player)
@@ -3918,7 +3980,7 @@ class SC2Logic:
         return (
             state.has_any(item_groups.terran_chaos_starter_units, self.player)
             or state.has_all((item_names.LIBERATOR, item_names.LIBERATOR_RAID_ARTILLERY), self.player)
-            or state.has_all((item_names.EMPERORS_GUARDIAN, item_names.LIBERATOR_RAID_ARTILLERY), self.player)
+            or state.has_all((item_names.CRIMSON_SERAPH, item_names.CRIMSON_SERAPH_RAID_ARTILLERY), self.player)
             or state.has_all((item_names.VALKYRIE, item_names.VALKYRIE_FLECHETTE_MISSILES), self.player)
             or state.has_all((item_names.WIDOW_MINE, item_names.WIDOW_MINE_DEMOLITION_PAYLOAD), self.player)
             or (
@@ -3927,7 +3989,7 @@ class SC2Logic:
                     item_names.WAR_PIGS,
                     item_names.DEATH_HEADS,
                     item_names.HELS_ANGELS,
-                    item_names.WINGED_NIGHTMARES,
+                    item_names.PHANTOM_SQUADRON,
                 ), self.player)
                 # + 2 upgrades that allow getting faster/earlier mercs
                 and state.count_from_list_unique((

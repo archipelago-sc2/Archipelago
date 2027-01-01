@@ -26,7 +26,7 @@ class TestWorldIdentity(unittest.TestCase):
         self.assertEqual(first["world_id"], second["world_id"])
         self.assertEqual(first, multiworld.worlds[1].fill_slot_data())
         self.assertEqual(first["version"], 5)
-        self.assertTrue(first["custom_mission_order"])
+        self.assertTrue(first["cmo"])
 
     def test_separate_generations_have_distinct_world_ids(self) -> None:
         first = MultiWorld(1)
@@ -50,7 +50,6 @@ class TestClientWorldIdentity(unittest.IsolatedAsyncioTestCase):
         }
         try:
             with (
-                patch.object(context, "_apply_host_settings_to_options"),
                 patch.object(context, "on_print_json"),
                 patch("worlds.sc2.client.is_mod_installed_correctly", return_value=False),
                 patch("worlds.sc2.client.os.path.exists", return_value=False),
