@@ -262,7 +262,7 @@ class ValidInventory:
         self.world.random.shuffle(nova_weapon_items)
         cull_items_over_maximum(nova_weapon_items, self.world.options.nova_max_weapons.value)
 
-        if (self.world.options.nova_weapon_split.option_true) :
+        if (self.world.options.nova_weapon_split.value) :
             nova_weapon_skills = [item for item in inventory if item.name in item_groups.nova_weapon_skills]
             self.world.random.shuffle(nova_weapon_skills)
             cull_items_over_maximum(nova_weapon_skills, self.world.options.nova_max_weapons.value)
