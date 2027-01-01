@@ -1824,7 +1824,7 @@ class _MutatorMaxLevels(OptionCounter):
 class MutatorTrapItemMaxLevels(_MutatorMaxLevels):
     """
     Sets the maximum level of each mutator that can be shuffled into the item pool as a trap.
-    Enemy Buff Mutators (0 to 7) sets how many different Enemy Buff Mutators are picked at random.
+    Enemy Buff Mutators (0 to 6) picks up to that many distinct buffs from the eligible ones.
     Set an entry to 0 to exclude it.
     Excluded Items are subtracted from these levels. An excluded Enemy Buff Mutator is never picked.
     """
@@ -1873,7 +1873,7 @@ class MutationRateEndpoint(Range):
 class MutationRateMaxLevels(_MutatorMaxLevels):
     """
     Sets the maximum level of each mutator applied along the mission order.
-    Enemy Buff Mutators (0 to 7) sets how many different Enemy Buff Mutators are picked at random.
+    Enemy Buff Mutators (0 to 6) picks up to that many distinct buffs from the eligible ones.
     Set an entry to 0 to exclude it.
     Excluded Items are subtracted from these levels. An excluded Enemy Buff Mutator is never picked.
     """

@@ -663,7 +663,7 @@ item_descriptions = {
     """),
     item_names.MUTATOR_TINY_BUT_MIGHTY: inspect.cleandoc("""
         Enemy Zerglings, Marines, Zealots, Infested Civilians, and their variants
-        gain 20% maximum life and shields.
+        gain 15% maximum life and shields.
     """),
     item_names.MUTATOR_RESILIENT_ARMOR: inspect.cleandoc("""
         Enemy Marauders, Firebats, Roaches, Immortals, Aberrations, and their variants
@@ -683,10 +683,6 @@ item_descriptions = {
     """),
     item_names.MUTATOR_EXPLOSIVE_TENDENCIES: inspect.cleandoc("""
         Enemy Siege Tanks, Banelings, Archons, and their variants have 40% larger splash radii.
-    """),
-    item_names.MUTATOR_DAMPENING_AURA: inspect.cleandoc("""
-        Enemy Queens, Brood Queens, Medics, Medivacs, Sentries, and their variants
-        grant other allies 30% reduction to spell and splash damage.
     """),
     item_names.MUTATOR_ENABLE_CLOAK: inspect.cleandoc("""
         Mutator

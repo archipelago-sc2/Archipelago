@@ -272,7 +272,7 @@ class SC2World(World):
         flag_start_inventory(self, item_list)
         flag_unused_upgrade_types(self, indexed_item_list)
         flag_unreleased_items(item_list)
-        calculate_mutator_order(self)
+        calculate_mutator_order(self, indexed_item_list)
         flag_mutator_items(self, item_list)
         flag_disabled_items(item_list)
         flag_war_council_items(self, item_list)
@@ -379,19 +379,12 @@ def pack_hero_presence(presence: dict[SC2Mission, HeroFlag]) -> dict[str, int]:
     return result
 
 
-def calculate_mutator_order(world: SC2World) -> None:
-    def excluded_count(item_name: str) -> int:
-        max_count = item_tables.item_table[item_name].quantity
-        excluded = world.options.excluded_items.value.get(item_name, 0)
-        unexcluded = world.options.unexcluded_items.value.get(item_name, 0)
-        # Negative amounts mean all copies
-        if excluded < 0:
-            excluded = max_count
-        if unexcluded < 0:
-            unexcluded = max_count
-        return max(excluded - unexcluded, 0)
-
-    allowed_enemy_buffs = [name for name in item_names.ENEMY_BUFF_MUTATOR_ITEMS if not excluded_count(name)]
+def calculate_mutator_order(world: SC2World, indexed_items: dict[str, list[FilterItem]]) -> None:
+    excluded = {
+        name: sum(ItemFilterFlags.UserExcluded in item.flags for item in indexed_items[name])
+        for name in mutator_items
+    }
+    allowed_enemy_buffs = [name for name in item_names.ENEMY_BUFF_MUTATOR_ITEMS if not excluded[name]]
 
     def shuffled_order(levels: Mapping[str, int]) -> list[str]:
         order: list[str] = []
@@ -399,7 +392,7 @@ def calculate_mutator_order(world: SC2World) -> None:
             if name == ENEMY_BUFF_MUTATORS:
                 order += world.random.sample(allowed_enemy_buffs, min(level, len(allowed_enemy_buffs)))
             else:
-                order += [name] * max(level - excluded_count(name), 0)
+                order += [name] * max(level - excluded[name], 0)
         world.random.shuffle(order)
         return order
 
