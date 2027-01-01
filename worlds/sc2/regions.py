@@ -4,13 +4,14 @@ from Options import OptionError
 from BaseClasses import Location
 from .mission_tables import (
     SC2Mission, SC2Campaign, MissionFlag, SC2Race, get_campaign_goal_priority,
-    campaign_final_mission_locations, campaign_alt_final_mission_locations
+    campaign_final_mission_locations, campaign_alt_final_mission_locations,
+    lookup_name_to_mission, MissionPools, get_missions_with_any_flags_in_list, campaign_mission_table
 )
 from .options import (
-    ShuffleNoBuild, RequiredTactics, ShuffleCampaigns,
+    RequiredTactics, ShuffleCampaigns,
     TakeOverAIAllies, MissionOrder,
-    get_excluded_missions, get_enabled_campaigns, get_enabled_races,
-    static_mission_orders,
+    get_disabled_campaigns, get_disabled_flags, get_enabled_campaigns, get_enabled_races,
+    static_mission_orders, dynamic_mission_orders, ExcludeVeryHardMissions,
     TwoStartPositions, KeyMode, EnableMissionRaceBalancing, EnableRaceSwapVariants,
     WarCouncilNerfs, GrantStoryTech
 )
@@ -82,6 +83,72 @@ def create_mission_order(world: 'SC2World', location_cache: list[Location]) -> S
     return SC2MissionOrder(mission_order, mission_pools)
 
 
+def get_excluded_missions(world: 'SC2World') -> set[SC2Mission]:
+    mission_order_type = world.options.mission_order.value
+    excluded_mission_names = world.options.excluded_missions.value
+    disabled_campaigns = get_disabled_campaigns(world)
+    disabled_flags = get_disabled_flags(world)
+
+    excluded_missions: set[SC2Mission] = set([lookup_name_to_mission[name] for name in excluded_mission_names])
+
+    # Excluding Very Hard missions depending on options
+    if (mission_order_type != MissionOrder.option_vanilla and
+        (
+            world.options.exclude_very_hard_missions == ExcludeVeryHardMissions.option_true
+            or (
+                world.options.exclude_very_hard_missions == ExcludeVeryHardMissions.option_default
+                and (
+                    (
+                        mission_order_type in dynamic_mission_orders
+                        and world.options.maximum_campaign_size < 20
+                    )
+                    or mission_order_type == MissionOrder.option_mini_campaign
+                )
+            )
+        )
+    ):
+        excluded_missions = excluded_missions.union(
+            [mission for mission in SC2Mission if
+             mission.pool == MissionPools.VERY_HARD and mission.campaign != SC2Campaign.EPILOGUE]
+        )
+    # Omitting missions with flags we don't want
+    if disabled_flags:
+        excluded_missions = excluded_missions.union(get_missions_with_any_flags_in_list(disabled_flags))
+    # Omitting missions not in enabled campaigns
+    for campaign in disabled_campaigns:
+        excluded_missions = excluded_missions.union(campaign_mission_table[campaign])
+
+    # Limiting the number of no-build missions
+    excluded_missions = excluded_missions.union(get_excluded_no_build_missions(world, excluded_missions))
+
+    # Exclusions for race_swap: pick_one are handled during mission order generation
+
+    return excluded_missions
+
+
+def get_excluded_no_build_missions(world: 'SC2World', already_excluded: set[SC2Mission]) -> set[SC2Mission]:
+    """
+    Returns the no-build missions to drop so that at most `shuffle_no_build` no-build missions remain.
+    """
+    if world.options.mission_order.value == MissionOrder.option_vanilla:
+        return set()
+
+    if world.excluded_no_build_missions is not None:
+        return world.excluded_no_build_missions
+
+    keep_count = world.options.shuffle_no_build.value
+    candidates = [
+        mission for mission in SC2Mission
+        if MissionFlag.NoBuild in mission.flags and mission not in already_excluded
+    ]
+    excluded: set[SC2Mission] = set()
+    if keep_count < len(candidates):
+        kept = set(world.random.sample(candidates, keep_count))
+        excluded = set(candidates) - kept
+    world.excluded_no_build_missions = excluded
+    return excluded
+
+
 def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None:  # noqa: C901
     # Mission pool changes
     mission_order_type = world.options.mission_order.value
@@ -94,7 +161,7 @@ def adjust_mission_pools(world: 'SC2World', pools: SC2MOGenMissionPools) -> None
     if world.options.required_tactics.value == RequiredTactics.option_basic:
         pools.move_mission(SC2Mission.SMASH_AND_GRAB, Difficulty.STARTER, Difficulty.EASY)
 
-        if world.options.shuffle_no_build.value == ShuffleNoBuild.option_false:
+        if world.options.shuffle_no_build.value < 2:
             # WoL
             pools.move_mission(SC2Mission.ZERO_HOUR, Difficulty.STARTER, Difficulty.EASY)
             pools.move_mission(SC2Mission.EVACUATION, Difficulty.STARTER, Difficulty.EASY)
