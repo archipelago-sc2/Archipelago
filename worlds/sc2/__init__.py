@@ -164,7 +164,7 @@ class SC2World(World):
         if not logger.handlers or logging.getLogger().level > logging.INFO:
             import datetime
             timestamp = datetime.datetime.now().strftime('%Y-%m-%dT%H_%M_%S')
-            handler = logging.FileHandler(
+            handler: logging.Handler = logging.FileHandler(
                 os.path.join(
                     Utils.user_path("logs"),
                     f"Generate_Starcraft2_{timestamp}_{multiworld.seed}.log"
@@ -422,13 +422,13 @@ def setup_events(player: int, locked_locations: list[str], location_cache: list[
 
 def get_hero_item_removal_flags(world: SC2World) -> tuple[bool, bool, bool]:
     missions = world.custom_mission_order.get_used_missions()
-        # Hero items are removed if all of the missions that hero appears in have tech granted
+    # Hero items are removed if all of the missions that hero appears in have tech granted
     # Tech granted calculation happens in mission_order/generation.py
     remove_kerrigan_items = True
     remove_nova_items = True
     remove_artanis_items = True
     for mission in missions:
-        if mission in world.logic.grant_hero_items:
+        if mission in world.logic.grant_hero_items:  # type: ignore[union-attr]
             continue
         if MissionFlag.HeroSystemUnsupported in mission.flags:
             heroes = HeroFlag.NONE
@@ -1074,14 +1074,14 @@ def flag_disabled_items(world: SC2World, item_list: list[FilterItem]) -> None:
         ):
             item.flags |= ItemFilterFlags.Removed
         if (
-            world.options.nova_weapon_unarmed.value 
+            world.options.nova_weapon_unarmed.value
             == world.options.nova_weapon_unarmed.option_true
             and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
         ):
             if (item.name == item_names.NOVA_ELBOW_SMASH):
                 item.flags |= ItemFilterFlags.StartInventory
         if (
-            world.options.nova_weapon_unarmed.value 
+            world.options.nova_weapon_unarmed.value
             == world.options.nova_weapon_unarmed.option_false
             and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags
         ):
@@ -1090,7 +1090,7 @@ def flag_disabled_items(world: SC2World, item_list: list[FilterItem]) -> None:
             if (item.name == item_names.NOVA_BREAK_NECK):
                 item.flags |= ItemFilterFlags.Removed
         if (
-            world.options.nova_weapon_split.value 
+            world.options.nova_weapon_split.value
             == world.options.nova_weapon_split.option_false
             and item.name in item_groups.nova_weapon_skills
             and not (ItemFilterFlags.Locked|ItemFilterFlags.StartInventory) & item.flags

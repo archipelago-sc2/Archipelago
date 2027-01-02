@@ -69,12 +69,12 @@ for item, data in item_tables.item_table.items():
     if data.parent:
         # The parent groups need a special name, otherwise they are ambiguous with the parent
         parent_group = f"{data.parent} Items"
-        item_name_groups.setdefault(parent_group, []).append(item)
+        item_name_groups.setdefault(parent_group, []).append(item)  # type: ignore[union-attr]
         # Parent groups are unlisted
         unlisted_item_name_groups.add(parent_group)
     # All items get assigned to their race's group
     race_group = data.race.name.capitalize()
-    item_name_groups.setdefault(race_group, []).append(item)
+    item_name_groups.setdefault(race_group, []).append(item)  # type: ignore[union-attr]
 
 
 # Hand-made groups

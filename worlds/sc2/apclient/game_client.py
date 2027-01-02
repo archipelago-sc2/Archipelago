@@ -37,7 +37,7 @@ logger = logging.getLogger("Starcraft2")
 class MissionClient:
     __slots__ = [
         'update_number',
-        'mission_completed',
+        'sent_victory_locations',
         'task',
         'running',
         'finished',
@@ -67,7 +67,7 @@ class MissionClient:
 
     def __init__(self, ctx: 'SC2Context', mission_id: int, process: subprocess.Popen) -> None:
         self.update_number: int = -1
-        self.mission_completed = False  # Mission has Victory check collected
+        self.sent_victory_locations = False  # Mission has Victory check collected
         self.finished = False           # Mission reached Victory screen
         self.task: asyncio.Task | None = None
         self.running = True
@@ -221,7 +221,7 @@ class MissionClient:
         )
 
     def reset_mission_state(self) -> None:
-        self.mission_completed = self.ctx.is_mission_completed(self.mission_id)
+        self.sent_victory_locations = False
         self.finished = False
         self.bonuses = [
             locations.get_location_id(self.mission_id, bonus_id + 1) in self.ctx.checked_locations
@@ -591,7 +591,7 @@ class MissionClient:
             self.last_received_update = len(self.ctx.items_received)
 
         if game_state & 1:
-            if not self.mission_checks_blocked and game_state & (1 << 1) and not self.mission_completed:
+            if not self.mission_checks_blocked and game_state & (1 << 1) and not self.sent_victory_locations:
                 victory_locations = [locations.get_location_id(self.mission_id, 0)]
                 send_victory = (
                     self.mission_id in self.ctx.final_mission_ids
@@ -617,12 +617,12 @@ class MissionClient:
                     await self.ctx.send_msgs(
                         [{"cmd": 'LocationChecks',
                             "locations": victory_locations}])
-                    self.mission_completed = True
+                    self.sent_victory_locations = True
 
                 if send_victory:
                     logger.info("Game Complete")
                     await self.ctx.send_msgs([{"cmd": 'StatusUpdate', "status": ClientStatus.CLIENT_GOAL}])
-                    self.mission_completed = True
+                    self.sent_victory_locations = True
                     self.ctx.finished_game = True
 
             if not self.mission_checks_blocked:
