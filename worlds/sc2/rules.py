@@ -1808,19 +1808,28 @@ class SC2Logic:
         ), self.player)
 
     def ghost_of_a_chance_requirement(self, state: CollectionState) -> bool:
-        return (
+        if (
             not (self.story_hero_replacements & HeroFlag.NOVA)
             or SC2Mission.GHOST_OF_A_CHANCE in self.grant_hero_items
             or self.grant_story_tech == GrantStoryTech.option_grant
-            or (
-                self.nova_ranged_weapon(state)
-                and state.has_any((item_names.NOVA_DOMINATION, item_names.NOVA_C20A_CANISTER_RIFLE), self.player)
-                and (self.nova_full_stealth(state) or self.nova_heal(state))
-                and state.has_any((
-                    item_names.NOVA_C20A_CANISTER_RIFLE, item_names.NOVA_PLASMA_RIFLE,
-                    item_names.NOVA_BLAZEFIRE_GUNBLADE,
-                ), self.player)
-            )
+        ):
+            return True
+        anti_air_weapons = (
+            item_names.NOVA_C20A_CANISTER_RIFLE,
+            item_names.NOVA_PLASMA_RIFLE,
+            item_names.NOVA_BLAZEFIRE_GUNBLADE,
+        )
+        if not self.nova_weapon_split:
+            return state.has_any(anti_air_weapons, self.player)
+
+        abilities = item_tables.lookup_nova_weapon_to_ability
+        if self.logic_level == RequiredTactics.option_basic:
+            return any(state.has(weapon, self.player) and state.has(abilities[weapon], self.player)
+                       for weapon in anti_air_weapons)
+        return state.has_any(anti_air_weapons, self.player) or (
+            self.logic_level == RequiredTactics.option_chaos
+            and self.nova_any_weapon(state)
+            and any(state.has(abilities[weapon], self.player) for weapon in anti_air_weapons)
         )
 
     def nova_ranged_weapon(self, state: CollectionState) -> bool:
