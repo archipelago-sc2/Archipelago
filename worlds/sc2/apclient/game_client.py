@@ -197,6 +197,7 @@ class MissionClient:
             f" {self.ctx.show_war_council_nerfs}"
             f" {self.ctx.vanilla_nerf_state}"
             f" {hero_presence}"
+            f" {int(hero_keeps_starting_units(self.ctx, self.mission_id))}"
         )
         if isinstance(error, Error):
             return error
@@ -1335,7 +1336,7 @@ def calculate_items(ctx: 'SC2Context', mission_id: int) -> dict[SC2Race, list[in
             else:
                 accumulators[item_data.race][item_id.item_type.flag_word] += 1
 
-    if mission_id in ctx.grant_hero_items:
+    if mission_id in ctx.grant_hero_items and not hero_keeps_starting_units(ctx, mission_id):
         if nova_weapon_count == 0:
             # todo(mm): Replace this with some other in-game buff when the mod can be updated
             # Grant rifle
@@ -1507,6 +1508,18 @@ def calc_difficulty(difficulty: int) -> Literal['C', 'N', 'H', 'B', 'X']:
     return 'X'
 
 
+def hero_keeps_starting_units(ctx: 'SC2Context', mission_id: int) -> bool:
+    """
+    Build missions where the hero normally replaces some starting units.
+    If generation didn't require hero items there, the map keeps those units
+    instead of the hero being given free levels or a weapon.
+    """
+    return (
+        mission_id in ctx.grant_hero_items
+        and MissionFlag.HeroStartTech in lookup_id_to_mission[mission_id].flags
+    )
+
+
 def get_kerrigan_level(
     ctx: 'SC2Context', items: dict[SC2Race, list[int]], missions_beaten: int, mission_id: int
 ) -> int:
@@ -1517,7 +1530,7 @@ def get_kerrigan_level(
     total_value = item_value + mission_value
     if ctx.kerrigan_total_level_cap != -1:
         total_value = min(total_value, ctx.kerrigan_total_level_cap)
-    if mission_id in ctx.grant_hero_items:
+    if mission_id in ctx.grant_hero_items and not hero_keeps_starting_units(ctx, mission_id):
         KERRIGAN_DEFAULT_LEVELS_GRANTED = 3
         required_levels = rules.get_required_kerrigan_levels([lookup_id_to_mission[mission_id]])
         required_levels = required_levels or KERRIGAN_DEFAULT_LEVELS_GRANTED
